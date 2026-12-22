@@ -1,0 +1,102 @@
+"""Lance la page : python -m ecriture.serveur, puis http://127.0.0.1:8766"""
+import json
+import os
+import sys
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
+
+from ecriture.ecrire import ecrire
+from ecriture.groupes import DOSSIER, PERSONNE, SOIN
+from ecriture.reseau import Stylo
+
+PORT = 8766
+PAGE = Path(__file__).with_name("page.html")
+MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
+        3: ["glace", "jolis", "cageots"],
+        4: ["wagon", "vitamine", "maman"],
+        5: ["bordure", "parapluie", "drap"],
+        6: ["kayak", "quiz", "quinze"]}  # mots du test à l'œil, avec les seules lettres déjà apprises
+
+
+def dernier_groupe():
+    """(numéro, réseau, lettres apprises) du dernier groupe validé par le lecteur, ou None."""
+    numeros = [int(f.stem[7:]) for f in DOSSIER.glob("groupe_*.npz")]
+    if not numeros:
+        return None
+    n = max(numeros)
+    lettres = json.loads((DOSSIER / f"groupe_{n}.json").read_text("utf-8"))["lettres"]
+    return n, Stylo.charger(DOSSIER / f"groupe_{n}.npz"), lettres
+
+
+def lire_demande(d):
+    """Vérifie une demande. Lève ValueError ou TypeError si elle est invalide."""
+    soin, largeur = float(d.get("soin", SOIN)), float(d.get("largeur", 40))
+    if not (0 <= soin <= 1 and 5 <= largeur <= 200):
+        raise ValueError("réglage")
+    return {"texte": str(d.get("texte", ""))[:600], "style": PERSONNE, "soin": soin, "largeur": largeur,
+            "graine": abs(int(d.get("graine", 0)))}
+
+
+class Serveur(BaseHTTPRequestHandler):
+    groupe, stylo, lettres = 0, None, ""
+
+    def _repondre(self, code, corps, genre="application/json"):
+        if not isinstance(corps, bytes):
+            corps = json.dumps(corps, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", genre + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(corps)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(corps)
+
+    def _autorise(self):
+        """Refuse les demandes venues d'un autre site ouvert dans le navigateur."""
+        hotes = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+        origine = self.headers.get("Origin")
+        return self.headers.get("Host") in hotes and (origine is None or origine.removeprefix("http://") in hotes)
+
+    def do_GET(self):
+        if not self._autorise():
+            return self._repondre(403, {"erreur": "interdit"})
+        if self.path == "/":
+            return self._repondre(200, PAGE.read_bytes(), "text/html")
+        if self.path == "/infos":
+            return self._repondre(200, {"groupe": self.groupe, "lettres": self.lettres,
+                                        "mots": MOTS.get(self.groupe, [])})
+        self._repondre(404, {"erreur": "introuvable"})
+
+    def do_POST(self):
+        if not self._autorise() or self.headers.get("Content-Type") != "application/json":
+            return self._repondre(403, {"erreur": "interdit"})
+        if self.path != "/ecrire":
+            return self._repondre(404, {"erreur": "introuvable"})
+        try:
+            taille = int(self.headers.get("Content-Length", 0))
+            if not 0 <= taille <= 10_000:
+                raise ValueError
+            reglages = lire_demande(json.loads(self.rfile.read(taille)))
+        except (ValueError, TypeError, AttributeError, OverflowError):
+            return self._repondre(400, {"erreur": "demande illisible"})
+        self._repondre(200, ecrire(self.stylo, lettres=self.lettres, **reglages))
+
+    def log_message(self, *_):
+        pass
+
+
+if __name__ == "__main__":
+    dernier = dernier_groupe()
+    if dernier is None:
+        sys.exit("Aucun groupe n'est encore appris : python -m ecriture.groupes 1")
+    Serveur.groupe, Serveur.stylo, Serveur.lettres = dernier
+    serveur = ThreadingHTTPServer(("127.0.0.1", PORT), Serveur)
+    print(f"Page : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)", flush=True)
+    if "--sans-navigateur" not in sys.argv:
+        webbrowser.open(f"http://127.0.0.1:{PORT}")
+    try:
+        serveur.serve_forever()
+    except KeyboardInterrupt:
+        pass

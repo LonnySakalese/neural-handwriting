@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le réseau qui écrit au stylo</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme:light; --encre:#191919; --gris:#666; --trait:#e4e4e4; --bleu:#257de0; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--encre); font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width:1040px; margin:0 auto; padding:32px 24px 60px; }
+h1 { font-size:22px; font-weight:600; margin:0 0 16px; }
+textarea, button { font:inherit; color:inherit; border:1px solid #bbb; border-radius:6px; background:#fff; padding:9px 12px; }
+textarea { width:100%; font-size:17px; resize:vertical; display:block; }
+button { cursor:pointer; } button:hover { background:#f5f5f5; }
+button.principal { background:var(--encre); color:#fff; border-color:var(--encre); } button.principal:hover { background:#333; }
+:focus-visible { outline:2px solid var(--bleu); outline-offset:2px; }
+.reglages { display:grid; grid-template-columns:minmax(0, 420px); gap:20px; margin:18px 0; }
+.reglages label { font-weight:600; font-size:13px; display:block; }
+.reglages input { width:100%; margin-top:6px; } .reglages input { accent-color:var(--encre); height:30px; }
+output { color:var(--gris); font-weight:400; float:right; }
+.boutons { display:flex; flex-wrap:wrap; gap:8px; }
+#test { border-bottom:1px solid var(--trait); margin-bottom:20px; padding-bottom:16px; } .notes { margin:10px 0; }
+#mots button[aria-pressed=true] { border-color:var(--encre); font-weight:600; } #appris { margin:0 0 14px; color:var(--gris); }
+button:disabled { color:#999; cursor:default; }
+#message { min-height:24px; margin:10px 0; color:var(--gris); }
+#feuille { border:1px solid var(--trait); border-radius:6px; }
+canvas { display:block; width:100%; }
+@media (max-width:640px) { main { padding:20px 16px; } .reglages { grid-template-columns:1fr; gap:12px; } }
+</style>
+</head>
+<body><main>
+<h1>Le réseau qui écrit au stylo</h1>
+<p id="appris"></p>
+<section id="test" hidden>
+  <div id="mots" class="boutons"></div>
+  <div class="boutons notes">
+    <button type="button" id="bien">Bien écrit</button>
+    <button type="button" id="rate">Raté</button>
+    <button type="button" id="zero">Recommencer le test</button>
+  </div>
+  <div id="bilan" role="status"></div>
+</section>
+<form id="f">
+  <textarea id="texte" rows="2" maxlength="600" aria-label="Texte à écrire"></textarea>
+  <div class="reglages">
+    <label>Soin <output id="vsoin"></output><input id="soin" type="range" min="0" max="100" value="80"></label>
+  </div>
+  <div class="boutons">
+    <button class="principal">Écrire</button>
+    <button type="button" id="fin">Tout afficher</button>
+    <button type="button" id="svg">Enregistrer en SVG</button>
+  </div>
+</form>
+<div id="message" role="status"></div>
+<div id="feuille"><canvas id="c" role="img" aria-label="Texte écrit par le réseau"></canvas></div>
+</main>
+<script>
+const $ = id => document.getElementById(id), ctx = $('c').getContext('2d');
+const MARGE = 1.6, INTERLIGNE = 4.2, VITESSE = 26; // unité : hauteur d'un « x »
+let page = null, avance = 0, total = 0, image = 0, demande = 0, minuterie = 0, infos = null, notes = {}, mot = null;
+const echelle = () => innerWidth < 640 ? 14 : 20;
+
+function preparer() {
+  const l = $('feuille').clientWidth, e = echelle(), h = ((page ? page.lignes : 2) * INTERLIGNE + 1.6) * e, d = devicePixelRatio || 1;
+  $('c').width = l * d; $('c').height = h * d; $('c').style.height = h + 'px';
+  ctx.setTransform(d * e, 0, 0, d * e, 0, 0);
+}
+function chemin(p) { // courbe qui passe entre les points, pour arrondir
+  let s = `M${p[0]}`;
+  for (let i = 1; i < p.length - 1; i++) s += `Q${p[i]} ${(p[i][0] + p[i + 1][0]) / 2},${(p[i][1] + p[i + 1][1]) / 2}`;
+  return s + `L${p.length > 1 ? p[p.length - 1] : [p[0][0] + .01, p[0][1]]}`;
+}
+function dessiner() {
+  const l = $('feuille').clientWidth / echelle();
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, $('c').width, $('c').height); ctx.restore();
+  ctx.save(); ctx.translate(MARGE, 3.2);
+  ctx.strokeStyle = '#dbe6f3'; ctx.lineWidth = .05; ctx.lineCap = ctx.lineJoin = 'round';
+  for (let i = 0; i < (page ? page.lignes : 2); i++) { ctx.beginPath(); ctx.moveTo(-MARGE, i * INTERLIGNE); ctx.lineTo(l, i * INTERLIGNE); ctx.stroke(); }
+  ctx.strokeStyle = '#1b2f6b'; ctx.lineWidth = .13;
+  let pointe = null;
+  if (page) for (const t of page.traits) {
+    if (avance < t.debut) break;
+    let p = t.points;
+    if (avance < t.fin) { // trait en cours
+      const k = (avance - t.debut) / (t.fin - t.debut) * (p.length - 1), i = Math.floor(k), a = p[i], b = p[Math.min(i + 1, p.length - 1)];
+      p = [...p.slice(0, i + 1), [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)]];
+    }
+    ctx.stroke(new Path2D(chemin(p))); pointe = p[p.length - 1];
+  }
+  if (pointe && avance < total) stylo(...pointe);
+  ctx.restore();
+}
+function stylo(x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(.65);
+  ctx.fillStyle = '#191919'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-.2, -.7); ctx.lineTo(.2, -.7); ctx.fill();
+  ctx.fillStyle = '#257de0'; ctx.fillRect(-.2, -3.6, .4, 2.9); ctx.restore();
+}
+function animer() {
+  cancelAnimationFrame(image);
+  let avant = performance.now();
+  const pas = t => {
+    avance += Math.max(0, t - avant) / 1000 * Math.max(VITESSE, total / 20); avant = t; // 20 s au plus
+    dessiner(); if (avance < total) image = requestAnimationFrame(pas);
+  };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { avance = total; dessiner(); } else image = requestAnimationFrame(pas);
+}
+async function ecrire(anime = true) {
+  const n = ++demande;
+  if (!$('texte').value.trim()) { $('message').textContent = 'Tape un texte à écrire.'; return; }
+  try {
+    const r = await fetch('/ecrire', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({
+      texte:$('texte').value, soin:$('soin').value / 100, largeur:Math.max(5, $('feuille').clientWidth / echelle() - 2 * MARGE), graine:Math.floor(Math.random() * 1e9) }) });
+    const d = await r.json();
+    if (n !== demande) return; // une demande plus récente est partie
+    if (!r.ok) throw new Error(d.erreur);
+    total = 0; let fin = null;
+    d.traits = d.traits.map(points => {
+      const long = points.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
+      const saut = fin ? Math.min(3, Math.hypot(points[0][0] - fin[0], points[0][1] - fin[1])) * .5 : 0;
+      const debut = total + saut; total = debut + Math.max(long, .1); fin = points[points.length - 1];
+      return { points, debut, fin: total };
+    });
+    page = d; avance = anime ? 0 : total;
+    $('message').textContent = d.ignores.length ? 'Pas encore appris : ' + d.ignores.join(' ') : '';
+    preparer(); anime ? animer() : (cancelAnimationFrame(image), dessiner());
+  } catch (e) { if (n === demande) $('message').textContent = e instanceof TypeError ? 'Le serveur ne répond pas. Relance Ecrire.bat.' : 'Erreur : ' + e.message; }
+}
+function libelles() {
+  $('vsoin').textContent = $('soin').value + ' %';
+}
+const bientot = () => { libelles(); clearTimeout(minuterie); minuterie = setTimeout(() => ecrire(false), 150); };
+$('f').onsubmit = e => { e.preventDefault(); ecrire(); };
+$('texte').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ecrire(); } };
+$('soin').oninput = bientot;
+$('fin').onclick = () => { cancelAnimationFrame(image); avance = total; dessiner(); };
+$('svg').onclick = () => {
+  if (!page) return;
+  const l = $('feuille').clientWidth / echelle(), h = page.lignes * INTERLIGNE + 1.6;
+  const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-MARGE} -3.2 ${l} ${h}" fill="none" stroke="#1b2f6b" stroke-width=".13" stroke-linecap="round" stroke-linejoin="round">${page.traits.map(t => `<path d="${chemin(t.points)}"/>`).join('')}</svg>`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type:'image/svg+xml' })); a.download = 'ecriture.svg'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+let largeur = innerWidth;
+onresize = () => { if (innerWidth !== largeur) { largeur = innerWidth; ecrire(false); } };
+const ESSAIS = 10;
+function montrerTest() {
+  $('mots').innerHTML = '';
+  for (const m of infos.mots) {
+    const b = document.createElement('button'), n = notes[m];
+    b.type = 'button'; b.textContent = `${m}  ${n.bien + n.rate}/${ESSAIS}`; b.setAttribute('aria-pressed', m === mot);
+    b.onclick = () => choisir(m); $('mots').append(b);
+  }
+  const fait = Object.values(notes).reduce((s, n) => s + n.bien + n.rate, 0), bien = Object.values(notes).reduce((s, n) => s + n.bien, 0);
+  const total = infos.mots.length * ESSAIS;
+  $('bien').disabled = $('rate').disabled = notes[mot].bien + notes[mot].rate >= ESSAIS;
+  $('bilan').textContent = fait < total ? `${bien} bien écrits sur ${fait}` :
+    `${bien} bien écrits sur ${total}, soit ${Math.round(100 * bien / total)} % : ${bien / total > .95 ? 'groupe validé' : 'il faut plus de 95 %'}. ` +
+    infos.mots.map(m => `${m} ${notes[m].bien}/${ESSAIS}`).join(', ');
+}
+function choisir(m) { mot = m; $('texte').value = m; montrerTest(); ecrire(); }
+function noter(quoi) {
+  if ($('texte').value !== mot) return choisir(mot); // on ne note que le mot du test
+  notes[mot][quoi]++;
+  localStorage.setItem('notes' + infos.groupe, JSON.stringify(notes));
+  choisir(notes[mot].bien + notes[mot].rate < ESSAIS ? mot : infos.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || mot);
+}
+$('bien').onclick = () => noter('bien'); $('rate').onclick = () => noter('rate');
+const vide = () => Object.fromEntries(infos.mots.map(m => [m, { bien:0, rate:0 }]));
+$('zero').onclick = () => { notes = vide(); localStorage.removeItem('notes' + infos.groupe); choisir(infos.mots[0]); };
+fetch('/infos').then(r => r.json()).then(d => {
+  infos = d; libelles();
+  $('appris').textContent = `Groupe ${d.groupe}. Lettres apprises : ${[...d.lettres].join(' ')}`;
+  if (!d.mots.length) { $('texte').value = [...d.lettres].join(' '); return ecrire(); }
+  $('test').hidden = false; notes = { ...vide(), ...JSON.parse(localStorage.getItem('notes' + d.groupe) || '{}') };
+  choisir(d.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || d.mots[0]);
+});
+</script></body></html>

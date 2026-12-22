@@ -2,3 +2,6 @@ __pycache__/
 .pytest_cache/
 .playwright-mcp/
 modele_precedent.npz
+ecriture/uji.zip
+*.partiel
+ecriture/modeles/essais/
