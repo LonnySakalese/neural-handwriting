@@ -331,7 +331,7 @@ const vide = () => Object.fromEntries(infos.mots.map(m => [m, { bien:0, rate:0 }
 $('zero').onclick = () => { notes = vide(); localStorage.removeItem('notes' + infos.groupe); if (infos.groupe === 7) localStorage.removeItem('notes6'); choisir(infos.mots[0]); };
 fetch('/infos').then(r => r.json()).then(d => {
   infos = d; libelles();
-  $('appris').textContent = `Groupe ${d.groupe}. ${d.lettres.length} lettres apprises : ${[...d.lettres].sort((a, b) => (a < 'a') - (b < 'a') || a.localeCompare(b)).join(' ')}`;
+  $('appris').textContent = `Groupe ${d.groupe}. ${d.lettres.length} caractères appris : ${[...d.lettres].sort((a, b) => (a < 'a') - (b < 'a') || a.localeCompare(b)).join(' ')}`;
   if (!d.mots.length) { $('texte').value = [...d.lettres].join(' '); return ecrire(); }
   $('test').hidden = false; notes = { ...vide(), ...(d.groupe === 7 ? lues(6) : {}), ...lues(d.groupe) };
   choisir(d.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || d.mots[0]);

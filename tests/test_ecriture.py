@@ -1,12 +1,13 @@
 import numpy as np
 import pytest
 
-from ecriture import traits
+from ecriture import majuscules, traits
 from ecriture.ecrire import Plume, ecrire
 from ecriture.reseau import Progression, Stylo, assembler
 from ecriture.plan import formes, juger, planifier, viser
 from ecriture.groupes import GROUPES
 from ecriture.lecteur import JugeGeste, forme
+from ecriture.signes import ACCENTUEES, CHIFFRES, PONCTUATION, composer, decomposer, poser_accent
 from ecriture.serveur import MOTS, lire_demande
 
 
@@ -72,8 +73,10 @@ def test_les_groupes_couvrent_l_alphabet():
     assert sorted("".join(GROUPES[:6])) == list("abcdefghijklmnopqrstuvwxyz")
     assert GROUPES[6] == "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     assert set("".join(MOTS[7])) >= set(GROUPES[6])
+    assert set("".join(MOTS[8])) == set(CHIFFRES)
+    assert set("".join(map(decomposer, "".join(MOTS[9])))) >= set(PONCTUATION)
     for n, mots in MOTS.items():
-        assert set("".join(mots)) <= set("".join(GROUPES[:n]) + " ")
+        assert set("".join(map(decomposer, "".join(mots)))) <= set("".join(GROUPES[:n]) + " ")
 
 
 def test_forme_distingue_les_directions():
@@ -176,7 +179,7 @@ def test_juge_du_geste():
     u = [(*lettre_courbe("u", 1 + k / 50, 1)[:1], k, *lettre_courbe("u", 1 + k / 50, 1)[2:]) for k in range(6)]
     juge = JugeGeste({"n": n, "u": u})
     gribouillis = np.random.default_rng(0).normal(0, 2, (30, 2))
-    assert juge.lire([(n[1][3], None), (u[1][3], None), (gribouillis, None)]) == "nu?"
+    assert juge.lire([(n[1][3], None), (u[1][3], None), (gribouillis, None)]) == "nu¤"
 
 
 def test_tracer_controle_se_termine(stylo):
@@ -273,11 +276,11 @@ def test_plume_choisit_le_bon_reseau():
 def test_majuscules_dans_un_ordre_unique():
     barre = lambda x: np.array([[x, 1.5], [x, .7], [x, 0]])
     milieu = np.array([[0., .8], [1, .8]])
-    h = traits.ranger("H", [barre(0.), milieu, barre(1.)])
+    h = majuscules.ranger("H", [barre(0.), milieu, barre(1.)])
     assert h[0][0, 0] == 0 and h[1][0, 0] == 1 and h[2] is milieu
     assert traits.FACONS["H"](h) and not traits.FACONS["H"]([barre(0.), milieu, barre(1.)])
     chapeau, crochet = np.array([[0., 1.5], [1, 1.5]]), np.array([[.6, 1.5], [.6, .2], [.3, 0], [0, .2]])
-    assert len(traits.ranger("J", [chapeau, crochet])) == 1
+    assert len(majuscules.ranger("J", [chapeau, crochet])) == 1
     assert not traits.FACONS["I"]([barre(0.) * .6])  # trop petit pour une majuscule
 
 
@@ -293,3 +296,30 @@ def test_accroche_a_trois_traits():
         np.testing.assert_allclose(viser(plans["F"], pos[:fin], etats[:fin], np.array([5., 5.])), [0, y], atol=.06)
     assert juger(plans, "F", *lettre(2)[3:], 1, True) == "bon"
     assert juger(plans, "F", *lettre(2, y3=.2)[3:], 1, True) != "bon"  # barre du milieu trop basse
+
+
+def test_accents():
+    assert [decomposer(c) for c in "éÀçïa€"] == ["e´", "A`", "c,", "i¨", "a", "€"]
+    assert all(len(decomposer(c)) == 2 for c in ACCENTUEES)
+    i = [np.array([[.5, 1.], [.5, 0]]), np.array([[.5, 1.5]])]
+    points = [np.array([[0., 5.]]), np.array([[.4, 5.]])]
+    trema = poser_accent(i, points, "¨")
+    assert len(trema) == 3 and trema[1][0, 1] > 1.2                     # le point du i a disparu
+    np.testing.assert_allclose((trema[1] + trema[2])[0, 0] / 2, .5)      # centré
+    cedille = poser_accent([i[0]], [np.array([[.2, .3], [0, -.3]])], ",")[1]
+    assert cedille[:, 1].max() < .1                                      # sous la lettre
+    d = ecrire(Stylo("e´"), "é´x", graine=1)
+    assert d["ecrites"] == "e´" and d["ignores"] == ["x", "´"]
+
+
+def test_plan_d_un_point():
+    point = lambda k: ("." , k, 1, *traits.en_sequence([np.array([[0., .02 * k]])]))
+    plans = {".": planifier([point(k) for k in range(6)])}
+    assert juger(plans, ".", *point(2)[3:], 0, True) == "bon"
+
+
+def test_pour_cent():
+    assert decomposer("%") == "°/°"
+    rond, barre = [np.array([[0., 1], [.2, 1.2]])], [np.array([[1., 1.5], [0, 0]])]
+    haut, milieu, bas = composer("°/°", [rond, barre, rond])
+    assert milieu is barre[0] and haut[:, 0].mean() < .5 < bas[:, 0].mean() and haut[:, 1].mean() > bas[:, 1].mean()

@@ -9,7 +9,7 @@ from ecriture.traits import croisement, en_traits
 
 SEUIL_ETAPE = 0.25   # hauteur minimale d'une montée ou d'une descente
 ECART_MIN = 0.08
-ACCROCHE = "kzAEFHKQTXYZ"  # lettres dont les traits suivants se posent sur les précédents, guidés par le contrôleur
+ACCROCHE = "kzAEFHKQTXYZ457!?;:\"€¨"  # lettres dont les traits suivants se posent sur les précédents, guidés par le contrôleur
 
 
 def decouper(trait):
@@ -60,7 +60,8 @@ def _appui(trait, hauteur):
 def _reperes(precedents, y):
     """Les repères possibles pour poser le trait suivant : hauteurs {nom: (origine, échelle)} et côtés {nom: origine}."""
     premier, dernier = precedents[0], precedents[-1]
-    hauteurs = {nom: (t[:, 1].min(), max(np.ptp(t[:, 1]), 1e-6)) for nom, t in (("premier", premier), ("dernier", dernier))}
+    echelle = lambda t: np.ptp(t[:, 1]) if np.ptp(t[:, 1]) > 0.3 else 1.0  # un point ne peut pas servir d'échelle
+    hauteurs = {nom: (t[:, 1].min(), echelle(t)) for nom, t in (("premier", premier), ("dernier", dernier))}
     cotes = {"appui": lambda: _appui(premier, (y - hauteurs["premier"][0]) / hauteurs["premier"][1])[0],
              "depart": lambda: premier[0, 0], "fin": lambda: dernier[-1, 0], "gauche": lambda: premier[:, 0].min(),
              "droite": lambda: premier[:, 0].max()}
@@ -135,7 +136,7 @@ def planifier(exemples, accroche=False):
     """Le plan d'une lettre, tiré de ses bons exemples. `accroche` : chaque trait se pose sur les précédents."""
     vus = [formes(e[3], e[4]) for e in exemples]
     longueurs = np.array([sum(np.hypot(*np.diff(t, axis=0).T).sum() for t in en_traits(e[3], e[4])) for e in exemples])
-    longueur = float(np.median(longueurs))
+    longueur = max(float(np.median(longueurs)), 0.15)  # un point n'a pas de longueur
     bas, haut = np.quantile(longueurs / longueur, [0.02, 0.98])
     modeles = []
     for s in sorted({tuple(s) for s, _ in vus}):

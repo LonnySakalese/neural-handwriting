@@ -12,6 +12,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 from ecriture.ecrire import Plume, ecrire
 from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE, SOIN
 from ecriture.reseau import Stylo
+from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
 
 PORT = 8766
 PAGE = Path(__file__).with_name("page.html")
@@ -20,7 +21,9 @@ MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         4: ["wagon", "vitamine", "maman"],
         5: ["bordure", "parapluie", "drap"],
         6: ["kayak", "quiz", "quinze"],
-        7: ["PORTEZ CE VIEUX WHISKY", "AU JUGE BLOND QUI FUME", "Zoe Max Clown"]}  # mots du test à l'œil, avec les seules lettres déjà apprises
+        7: ["PORTEZ CE VIEUX WHISKY", "AU JUGE BLOND QUI FUME", "Zoe Max Clown"],
+        8: ["12345", "67890", "2026"],
+        9: ["Où est Noël ? Là, ça gèle !", "L'été : 12,5 % (ou \"34\") ; 60 €.", "É-À Ç Ê 7890 forêt"]}  # mots du test à l'œil, avec les seules lettres déjà apprises
 
 
 def dernier_groupe():
@@ -31,7 +34,7 @@ def dernier_groupe():
     minuscules = [n for n in numeros if n < MAJUSCULES]
     plume = Plume([(Stylo.charger(DOSSIER / f"groupe_{n}.npz"),
                     json.loads((DOSSIER / f"groupe_{n}.json").read_text("utf-8"))["lettres"])
-                   for n in ([max(minuscules)] if minuscules else []) + [n for n in numeros if n == MAJUSCULES]])
+                   for n in ([max(minuscules)] if minuscules else []) + [n for n in numeros if n >= MAJUSCULES]])
     return max(numeros), plume, plume.alphabet
 
 
@@ -71,7 +74,9 @@ class Serveur(BaseHTTPRequestHandler):
         if self.path == "/":
             return self._repondre(200, PAGE.read_bytes(), "text/html")
         if self.path == "/infos":
-            return self._repondre(200, {"groupe": self.groupe, "lettres": self.lettres,
+            simples = "".join(c for c in self.lettres + "%" if c not in ACCENTS and set(decomposer(c)) <= set(self.lettres))
+            accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
+            return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees,
                                         "mots": (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, [])})
         self._repondre(404, {"erreur": "introuvable"})
 

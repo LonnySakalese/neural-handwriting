@@ -1,7 +1,7 @@
 """Apprend à écrire groupe par groupe : python -m ecriture.groupes <numéro du groupe> [<tour> [<lettres>]]
 
-Le groupe 7 contient toutes les majuscules. Il a son propre réseau, qui part de ce que savent les minuscules :
-elles ne sont donc ni révisées, ni modifiées. `python -m ecriture.groupes 7 --departs 3` lance trois entraînements
+Le groupe 7 contient toutes les majuscules, le groupe 8 les chiffres, le groupe 9 la ponctuation et les accents.
+Chacun a son propre réseau, qui part de ce que savent les lettres : elles ne sont ni révisées, ni modifiées. `python -m ecriture.groupes 7 --departs 3` lance trois entraînements
 en même temps, avec des hasards différents, et garde le premier validé.
 
 Avec un tour, reprend l'essai précédent à ce tour, en apprentissage fin. Avec des lettres en plus, reprend l'essai précédent à ce tour, travaille d'abord ces lettres seules,
@@ -23,19 +23,20 @@ import numpy as np
 from ecriture.lecteur import AUTRE, JUMELLES, JugeGeste, Lecteur
 from ecriture.plan import ACCROCHE, planifier
 from ecriture.reseau import Stylo, assembler
+from ecriture.signes import CHIFFRES, PONCTUATION
 from ecriture.traits import FACONS, charger, en_traits
 
 DOSSIER = Path(__file__).with_name("modeles")
 ESSAIS = DOSSIER / "essais"  # le réseau à chaque tour, pour étudier ses erreurs ; ne vaut pas validation
-GROUPES = ("aiox", "ltefh", "cgsj", "mnvw", "bdpru", "kyzq", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-MAJUSCULES = 7      # ce groupe a son propre réseau
+GROUPES = ("aiox", "ltefh", "cgsj", "mnvw", "bdpru", "kyzq", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", CHIFFRES, PONCTUATION)
+MAJUSCULES = 7      # ce groupe et les suivants ont chacun leur propre réseau
 SEUIL = 0.95
 PERSONNE = 1        # la seule écriture que l'on garde ; les autres servent d'exemples
 SOIN = 0.8
 LOT, LOTS_PAR_TOUR, TOURS_MAX = 32, 150, 40
 TOURS_SEULES = 2
 TOURS_RAPIDES = 12        # ensuite, apprentissage fin
-ASSEZ_BON = 0.85          # le test avec contrôleur est long : inutile tant que le réseau seul est loin du but
+ASSEZ_BON = 0.75          # le test avec contrôleur est long : inutile tant que le réseau seul est loin du but
 
 
 def deformer(exemple, r):
@@ -86,7 +87,7 @@ class Entraineur:
 
 def preparer(numero):
     """(exemples de chaque lettre, les deux juges). Long : à ne faire qu'une fois pour plusieurs entraînements."""
-    lettres = GROUPES[numero - 1] if numero == MAJUSCULES else "".join(GROUPES[:numero])
+    lettres = GROUPES[numero - 1] if numero >= MAJUSCULES else "".join(GROUPES[:numero])
     exemples = charger()[1]
     lecteur = Lecteur(exemples, lettres)
     print("Lecteur, vraies lettres reconnues :", " ".join(f"{c} {v:.0%}" for c, v in lecteur.reussite.items()), flush=True)
@@ -104,14 +105,18 @@ def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
     par_lettre, juges = prepare or preparer(numero)
     lettres, nouvelles = "".join(par_lettre), GROUPES[numero - 1]
     essai = f"groupe_{numero}" + (f"_depart_{graine}" if graine else "")
-    avant = DOSSIER / f"groupe_{numero - 1}.npz"
+    base = min(numero - 1, MAJUSCULES)
+    avant = DOSSIER / f"groupe_{base}.npz"
     if numero > 1 and not avant.exists():
-        sys.exit(f"Le groupe {numero - 1} doit d'abord être validé.")
+        sys.exit(f"Le groupe {base} doit d'abord être validé.")
     if reprise:
         avant = ESSAIS / f"{essai}_tour_{reprise:02d}.npz"
     stylo = Stylo.charger(avant) if numero > 1 or reprise else Stylo("".join(sorted("".join(GROUPES[:MAJUSCULES - 1]))), graine)
     if numero == MAJUSCULES:
         stylo.alphabet = stylo.alphabet.upper()  # chaque majuscule part de sa minuscule
+    elif numero > MAJUSCULES and not reprise:  # des signes sans rapport : seul le geste est repris
+        stylo.alphabet = lettres
+        stylo.p["C"] = np.random.default_rng(graine).normal(0, 0.3, (len(lettres), stylo.p["C"].shape[1])).astype(np.float32)
     r = np.random.default_rng(graine)
     stylo.plans = {c: planifier(v, c in ACCROCHE) for c, v in par_lettre.items()}
     e = Entraineur(stylo, graine)
@@ -119,7 +124,7 @@ def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
     adoptees = {c for c in lettres if not any(x[1] == PERSONNE for x in par_lettre[c])}
     besoin = {c: 1.0 if c in nouvelles else 0.4 for c in lettres}
     debut, suite, scores = time.time(), 0, {}
-    longueur = 3 if numero == MAJUSCULES else 1  # 26 lettres nouvelles d'un coup
+    longueur = 3 if numero >= MAJUSCULES and not reprise else 1  # beaucoup de lettres nouvelles d'un coup
     for tour in range(1, TOURS_MAX * longueur + 1):
         etude = seules if seules and tour <= TOURS_SEULES else lettres
         parts = np.array([besoin[c] for c in etude]) / sum(besoin[c] for c in etude)

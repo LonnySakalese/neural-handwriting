@@ -19,6 +19,10 @@ La page s'ouvre sur http://127.0.0.1:8766. Elle utilise le dernier groupe valid�
 5. b d p r u
 6. k y z q
 7. les 26 majuscules, dans un réseau à part qui part des minuscules sans les modifier
+8. les chiffres, dans un réseau à part
+9. la ponctuation et les accents, dans un réseau à part
+
+Les lettres accentuées, le ç et le % ne sont pas appris : ils sont composés à partir de leurs morceaux (`signes.py`).
 
 Pour chaque groupe, `python -m ecriture.groupes <numéro>` :
 
@@ -61,6 +65,7 @@ Sous le texte écrit, la page montre le réseau au travail, point par point : ce
 |---|---|
 | `traits.py` | Lit les gestes réels et choisit la façon de tracer |
 | `majuscules.py` | L'ordre des traits et la façon de tracer les majuscules |
+| `signes.py` | Les chiffres, la ponctuation et la pose des accents |
 | `reseau.py` | Le réseau et la rétropropagation |
 | `plan.py` | Le plan de chaque lettre et le contrôle du tracé |
 | `lecteur.py` | Les deux juges |

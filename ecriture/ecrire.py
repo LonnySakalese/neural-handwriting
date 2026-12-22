@@ -1,6 +1,7 @@
 """Écrit un texte : le réseau trace chaque caractère, puis on les pose le long des lignes."""
 import numpy as np
 
+from ecriture.signes import ACCENTS, composer, decomposer
 from ecriture.traits import en_traits
 
 INTERLIGNE = 4.2
@@ -35,10 +36,11 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
     `ecrites` : les caractères tracés, dans l'ordre. Avec `suivre` (le numéro de l'un d'eux), `suivi` détaille son tracé.
     """
     texte = texte.translate(REMPLACEMENTS)
-    connus = set(stylo.alphabet if lettres is None else lettres)
+    signes = set(stylo.alphabet if lettres is None else lettres)
+    connus = {c for c in texte if c not in ACCENTS and set(decomposer(c)) <= signes}
     ignores = sorted({c for c in texte if c not in connus and not c.isspace()})
     lignes_mots = [["".join(c for c in mot if c in connus) for mot in ligne.split()] for ligne in texte.split("\n")]
-    ecrites = "".join("".join(l) for l in lignes_mots)
+    ecrites = "".join(decomposer(c) for mots in lignes_mots for mot in mots for c in mot)  # é : e, puis son accent
     dessins = iter(stylo.tracer(ecrites, style, soin, graine, controle=True, suivre=suivre))
     suivi = [{k: np.round(v, 3).tolist() if isinstance(v, (np.ndarray, np.floating)) else v for k, v in e.items()}
              for e in stylo.suivi]
@@ -47,16 +49,15 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
         if n:
             x, ligne = 0.0, ligne + 1
         for mot in filter(None, mots):
-            lettres = [next(dessins) for _ in mot]
-            gauches = [p[:, 0].min() for p, _ in lettres]
-            tailles = [p[:, 0].max() - g + ENTRE for (p, _), g in zip(lettres, gauches)]
+            lettres = [composer(signe, [en_traits(*next(dessins)) for _ in signe]) for signe in map(decomposer, mot)]
+            gauches = [np.vstack(l)[:, 0].min() for l in lettres]
+            tailles = [np.vstack(l)[:, 0].max() - g + ENTRE for l, g in zip(lettres, gauches)]
             if x and x + sum(tailles) > largeur:
                 x, ligne = 0.0, ligne + 1
-            for (pos, etats), g, t in zip(lettres, gauches, tailles):
+            for lettre, g, t in zip(lettres, gauches, tailles):
                 if x and x + t > largeur:  # mot plus long qu'une ligne entière
                     x, ligne = 0.0, ligne + 1
-                place = pos * [1, -1] + [x - g, ligne * INTERLIGNE]
-                traits += [np.round(s, 3).tolist() for s in en_traits(place, etats)]
+                traits += [np.round(s * [1, -1] + [x - g, ligne * INTERLIGNE], 3).tolist() for s in lettre]
                 x += t
             x += ESPACE - ENTRE
     return {"traits": traits, "lignes": ligne + 1, "ignores": ignores, "ecrites": ecrites, "suivi": suivi}

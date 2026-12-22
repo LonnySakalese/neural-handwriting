@@ -3,7 +3,7 @@
 Le lecteur est un second réseau, qui reconnaît la forme des lettres. Le juge du geste compare le mouvement
 du stylo aux vrais exemples.
 
-Le lecteur connaît les lettres déjà étudiées, plus une réponse « ? » pour tout ce qui n'y ressemble pas.
+Le lecteur connaît les lettres déjà étudiées, plus une réponse « ¤ » pour tout ce qui n'y ressemble pas.
 """
 import numpy as np
 
@@ -11,8 +11,8 @@ from ecriture.reseau import softmax
 from ecriture.traits import TRACE
 
 H, L, FLOU, CACHE = 9, 8, 0.55, 256
-AUTRE = "?"
-PAS_DES_LETTRES = "3478?@$€%"  # pour que le lecteur sache encore dire « ? » quand il connaît tout l'alphabet
+AUTRE = "¤"  # « ce n'est aucune de ces lettres »
+PAS_DES_LETTRES = "3478?@$€%<>"  # pour que le lecteur sache encore dire « ¤ » quand il connaît tout l'alphabet
 JUMELLES = "cosuvwxz"          # minuscules de même forme que leur majuscule : trop petites, donc refusées
 
 
@@ -80,9 +80,12 @@ class Lecteur:
     def __init__(self, exemples, lettres, graine=0):
         r = np.random.default_rng(graine)
         self.reponses = lettres + AUTRE
-        famille = str.isupper if lettres.isupper() else str.islower
-        autres = PAS_DES_LETTRES + (JUMELLES if lettres.isupper() else "")
-        ex = [e for e in exemples if (famille(e[0]) and e[0].isascii()) or e[0] in autres]
+        if lettres.isalpha():
+            famille = str.isupper if lettres.isupper() else str.islower
+            autres = PAS_DES_LETTRES[:9] + (JUMELLES if lettres.isupper() else "")
+            ex = [e for e in exemples if (famille(e[0]) and e[0].isascii()) or e[0] in autres]
+        else:
+            ex = [e for e in exemples if e[0] in lettres + PAS_DES_LETTRES]
         Y = np.array([self.reponses.index(e[0]) if e[0] in lettres else len(lettres) for e in ex])
         qui = np.array([e[1] for e in ex])
         X = [formes([(e[3], e[4]) for e in ex])] + [formes([(varier(e[3], r), e[4]) for e in ex]) for _ in range(3)]
@@ -100,7 +103,7 @@ class Lecteur:
 
 
 class JugeGeste:
-    """Cherche les 5 vrais gestes les plus proches. Répond « ? » si aucun ne ressemble vraiment."""
+    """Cherche les 5 vrais gestes les plus proches. Répond « ¤ » si aucun ne ressemble vraiment."""
 
     def __init__(self, par_lettre):
         """`par_lettre[AUTRE]`, s'il existe, contient des gestes à refuser."""

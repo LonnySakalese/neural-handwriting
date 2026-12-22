@@ -24,13 +24,13 @@ def ranger(c, traits):
     return traits
 
 
-def _facon(*suites, bon=lambda *t: True):
+def _facon(*suites, bon=lambda *t: True, hauteurs=HAUTEURS, bas=-0.45):
     """`suites` : les suites de sommets et de creux acceptées, une par trait, séparées par « / »."""
     def choisi(traits):
         from ecriture.traits import montees
         tout = np.vstack(traits)
-        return bool("/".join(map(montees, traits)) in suites and HAUTEURS[0] < tout[:, 1].max() < HAUTEURS[1]
-                    and tout[:, 1].min() > -0.45 and bon(*traits))
+        return bool("/".join(map(montees, traits)) in suites and hauteurs[0] < tout[:, 1].max() < hauteurs[1]
+                    and tout[:, 1].min() > bas and bon(*traits))
     return choisi
 
 

@@ -11,8 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ecriture import majuscules
-from ecriture.majuscules import ranger
+from ecriture import majuscules, signes
 
 ARCHIVE = Path(__file__).with_name("uji.zip")
 ADRESSE = "https://archive.ics.uci.edu/static/public/177/uji+pen+characters+version+2.zip"
@@ -101,6 +100,19 @@ def ajouter_accents_francais(car):
                 place = [_centre(traits)[0] - _centre(virgule)[0], tout[:, 1].min() - v[:, 1].max()]
                 nouveaux["ç" if c == "c" else "Ç", personne, essai] = traits + [t + place for t in virgule]
     return {**car, **nouveaux}
+
+
+def accents_seuls(car):
+    """Détache les accents de leurs lettres : le réseau les apprend seuls."""
+    for source, signe, nombre in (("éáóú", "´", 1), ("èàù", "`", 1), ("êâôû", "^", 1), ("ü", "¨", 2)):
+        for (c, personne, essai), traits in list(car.items()):
+            if c in source and (parts := _separer_accent(traits, nombre)):
+                car[signe, personne, essai + 2 * source.index(c)] = parts[1]
+    for (c, personne, essai), traits in list(car.items()):
+        if c == "%" and len(traits) == 3:  # le % est composé d'un petit rond, d'une barre et d'un petit rond
+            rond, barre, _ = signes.ranger(c, traits)
+            car["°", personne, essai], car["/", personne, essai] = [rond], [barre]
+    return car
 
 
 def espacer(trait, pas=PAS):
@@ -290,15 +302,15 @@ FACONS = {"x": x_choisi, "l": l_choisi, "f": f_choisi, "t": t_choisi, "h": h_cho
           "u": en_montees("HBH", False, depart=(0.6, 9), haut=(0, 1.5), bas=(-0.5, 9)),
           "k": en_deux_traits("HB", "H", (1.0, 9), (-0.35, 0.5)),                  # barre et bras, puis la jambe
           "y": en_montees("HBHB", False, depart=(0.5, 9), bas=(-9, -0.4)),
-          "z": z_choisi, "q": q_choisi, **majuscules.FACONS}
+          "z": z_choisi, "q": q_choisi, **majuscules.FACONS, **signes.FACONS}
 
 
 def charger():
     """(alphabet, exemples) ; un exemple = (caractère, personne, essai, positions, états)."""
-    car = ajouter_accents_francais(redresser(lire()))
+    car = accents_seuls(ajouter_accents_francais(redresser(lire())))
     exemples = []
     for (c, personne, essai), traits in sorted(car.items()):
-        pos, etats = en_sequence(sans_barre(traits) if c == "q" else ranger(c, traits))
+        pos, etats = en_sequence(sans_barre(traits) if c == "q" else signes.ranger(c, majuscules.ranger(c, traits)))
         if len(pos) <= MAX_POINTS:
             exemples.append((c, personne, essai, pos.astype(np.float32), etats))
     return "".join(sorted({e[0] for e in exemples})), exemples
