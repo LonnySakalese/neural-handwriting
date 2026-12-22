@@ -5,10 +5,11 @@ exemples : le déplacement (dx, dy) et l'arrondi (de quel côté le trait se cou
 """
 import numpy as np
 
-from ecriture.traits import en_traits
+from ecriture.traits import croisement, en_traits
 
 SEUIL_ETAPE = 0.25   # hauteur minimale d'une montée ou d'une descente
 ECART_MIN = 0.08
+ACCROCHE = "kzAEFHKQTXYZ"  # lettres dont les traits suivants se posent sur les précédents, guidés par le contrôleur
 
 
 def decouper(trait):
@@ -45,8 +46,93 @@ def formes(pos, etats):
     return signature, np.array(etapes)
 
 
-def planifier(exemples):
-    """Le plan d'une lettre, tiré de ses bons exemples."""
+def _appui(trait, hauteur):
+    """Le point du dernier morceau du trait (après son dernier sommet ou creux) à cette hauteur.
+
+    `hauteur` est relative au trait : 0 = son point le plus bas, 1 = le plus haut.
+    """
+    coupes = decouper(trait)
+    morceau = trait[coupes[-1] if coupes else 0:]
+    y = trait[:, 1].min() + hauteur * np.ptp(trait[:, 1])
+    return np.array([morceau[np.abs(morceau[:, 1] - y).argmin(), 0], y])
+
+
+def _reperes(precedents, y):
+    """Les repères possibles pour poser le trait suivant : hauteurs {nom: (origine, échelle)} et côtés {nom: origine}."""
+    premier, dernier = precedents[0], precedents[-1]
+    hauteurs = {nom: (t[:, 1].min(), max(np.ptp(t[:, 1]), 1e-6)) for nom, t in (("premier", premier), ("dernier", dernier))}
+    cotes = {"appui": lambda: _appui(premier, (y - hauteurs["premier"][0]) / hauteurs["premier"][1])[0],
+             "depart": lambda: premier[0, 0], "fin": lambda: dernier[-1, 0], "gauche": lambda: premier[:, 0].min(),
+             "droite": lambda: premier[:, 0].max()}
+    return hauteurs, cotes
+
+
+def _accrocher(exemples):
+    """Comment chaque trait s'accroche aux précédents, dans les vrais exemples : une fiche par trait après le premier.
+
+    Pour la hauteur et pour le côté, on garde le repère le plus régulier d'une personne à l'autre.
+    """
+    lettres, fiches = [en_traits(e[3], e[4]) for e in exemples], []
+    for n in range(1, len(lettres[0])):
+        y, x = {}, {}
+        for t in lettres:
+            hauteurs, cotes = _reperes(t[:n], t[n][0, 1])
+            for nom, (origine, echelle) in hauteurs.items():
+                y.setdefault(nom, []).append(((t[n][0, 1] - origine) / echelle, echelle))
+            for nom, origine in cotes.items():
+                x.setdefault(nom, []).append(t[n][0, 0] - origine())
+        ecart = lambda v: np.abs(v - np.median(v)).mean()
+        haut = min(y, key=lambda k: ecart(np.array(y[k])[:, 0]) * np.median(np.array(y[k])[:, 1]))
+        # À régularité voisine, on préfère l'appui : le trait touche alors forcément le premier.
+        cote = min(x, key=lambda k: ecart(np.array(x[k])) * (0.8 if k == "appui" else 1))
+        barres = np.array([_barre(t[n]) for t in lettres])
+        fiches.append({"hauteur": [haut, float(np.median(np.array(y[haut])[:, 0]))], "cote": [cote, float(np.median(x[cote]))],
+                       "barre": np.quantile(barres, [0.02, 0.98], axis=0).tolist(),
+                       "croise": all(any(croisement(a, t[n]) is not None for a in t[:n]) for t in lettres),
+                       "contact": float(np.quantile([_contact(t[:n], t[n]) for t in lettres], 0.95))})
+    return fiches
+
+
+def _contact(precedents, trait):
+    """Distance entre un trait et l'encre déjà posée."""
+    encre = np.vstack(precedents)
+    return np.hypot(*(encre[:, None] - trait[None]).T).min()
+
+
+def _barre(trait):
+    """Longueur du trait et montée entre son départ et son arrivée."""
+    return [np.hypot(*np.diff(trait, axis=0).T).sum(), trait[-1, 1] - trait[0, 1]]
+
+
+def viser(plan, pos, etats, point):
+    """Le stylo est levé et le réseau veut le poser en `point` : renvoie où le poser vraiment.
+
+    Sans plan d'accroche, c'est `point`. Sinon la cible est calculée depuis les traits réellement tracés,
+    pas depuis un déplacement fixe.
+    """
+    traits, fiches = en_traits(pos, etats), plan.get("accroche", [])
+    if len(traits) > len(fiches):
+        return point
+    fiche = fiches[len(traits) - 1]
+    (haut, hauteur), (cote, ecart) = fiche["hauteur"], fiche["cote"]
+    origine, echelle = _reperes(traits, 0)[0][haut]
+    y = origine + hauteur * echelle
+    return np.array([_reperes(traits, y)[1][cote]() + ecart, y])
+
+
+def _accroche_bonne(fiches, traits):
+    """Chaque trait fini a-t-il la bonne longueur et la bonne pente, et touche-t-il les précédents comme il le doit ?"""
+    for n, (fiche, trait) in enumerate(zip(fiches, traits[1:]), 1):
+        (bas, haut), barre = np.array(fiche["barre"]), np.array(_barre(trait))
+        if (barre < bas).any() or (barre > haut).any() or _contact(traits[:n], trait) > fiche["contact"] + 0.05:
+            return False
+        if fiche["croise"] and not any(croisement(a, trait) is not None for a in traits[:n]):
+            return False
+    return True
+
+
+def planifier(exemples, accroche=False):
+    """Le plan d'une lettre, tiré de ses bons exemples. `accroche` : chaque trait se pose sur les précédents."""
     vus = [formes(e[3], e[4]) for e in exemples]
     longueurs = np.array([sum(np.hypot(*np.diff(t, axis=0).T).sum() for t in en_traits(e[3], e[4])) for e in exemples])
     longueur = float(np.median(longueurs))
@@ -60,7 +146,8 @@ def planifier(exemples):
         pire = np.abs((f - moyenne) / ecart).max((1, 2))
         modeles.append({"signature": list(s), "moyenne": moyenne.tolist(), "ecart": ecart.tolist(),
                         "limite": float(np.quantile(pire, 0.98)) * 1.1})
-    return {"longueur": longueur, "min": float(bas) * 0.9, "max": float(haut) * 1.1, "modeles": modeles}
+    plan = {"longueur": longueur, "min": float(bas) * 0.9, "max": float(haut) * 1.1, "modeles": modeles}
+    return {**plan, "accroche": _accrocher(exemples)} if accroche else plan
 
 
 def _distance(modele, etapes):
@@ -88,6 +175,9 @@ def juger(plans, lettre, pos, etats, avancement, fini):
         else:
             correct |= suit
     if not correct:
+        return "etape"
+    traits = en_traits(pos, etats)
+    if "accroche" in plan and not _accroche_bonne(plan["accroche"], traits if fini else traits[:-1]):
         return "etape"
     if fini:  # une lettre jumelle, faite des mêmes étapes, ressemble-t-elle davantage ?
         d = {c: min((_distance(m, etapes) for m in p["modeles"] if m["signature"] == signature), default=np.inf)

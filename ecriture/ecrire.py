@@ -10,13 +10,38 @@ REMPLACEMENTS = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "
                                "\u00a0": " ", "\u202f": " "})
 
 
-def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None):
-    """Renvoie {traits, lignes, ignores} ; un trait = [[x, y], ...], y vers le bas, unité = hauteur d'un « x »."""
+
+class Plume:
+    """Réunit plusieurs réseaux : chaque caractère est tracé par celui qui l'a appris."""
+
+    def __init__(self, stylos):
+        """stylos : liste de (réseau, caractères qu'il a appris)."""
+        self.stylos, self.alphabet, self.suivi = stylos, "".join(lettres for _, lettres in stylos), []
+
+    def tracer(self, texte, style=None, soin=0.8, graine=None, controle=False, suivre=None):
+        dessins, self.suivi = [None] * len(texte), []
+        for stylo, lettres in self.stylos:
+            places = [i for i, c in enumerate(texte) if c in lettres]
+            suivi = places.index(suivre) if suivre in places else None
+            for i, dessin in zip(places, stylo.tracer("".join(texte[i] for i in places), style, soin, graine, controle, suivi)):
+                dessins[i] = dessin
+            self.suivi += stylo.suivi
+        return dessins
+
+
+def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None, suivre=None):
+    """Renvoie {traits, lignes, ignores} ; un trait = [[x, y], ...], y vers le bas, unité = hauteur d'un « x ».
+
+    `ecrites` : les caractères tracés, dans l'ordre. Avec `suivre` (le numéro de l'un d'eux), `suivi` détaille son tracé.
+    """
     texte = texte.translate(REMPLACEMENTS)
     connus = set(stylo.alphabet if lettres is None else lettres)
     ignores = sorted({c for c in texte if c not in connus and not c.isspace()})
     lignes_mots = [["".join(c for c in mot if c in connus) for mot in ligne.split()] for ligne in texte.split("\n")]
-    dessins = iter(stylo.tracer("".join("".join(l) for l in lignes_mots), style, soin, graine, controle=True))
+    ecrites = "".join("".join(l) for l in lignes_mots)
+    dessins = iter(stylo.tracer(ecrites, style, soin, graine, controle=True, suivre=suivre))
+    suivi = [{k: np.round(v, 3).tolist() if isinstance(v, (np.ndarray, np.floating)) else v for k, v in e.items()}
+             for e in stylo.suivi]
     traits, x, ligne = [], 0.0, 0
     for n, mots in enumerate(lignes_mots):
         if n:
@@ -34,4 +59,4 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
                 traits += [np.round(s, 3).tolist() for s in en_traits(place, etats)]
                 x += t
             x += ESPACE - ENTRE
-    return {"traits": traits, "lignes": ligne + 1, "ignores": ignores}
+    return {"traits": traits, "lignes": ligne + 1, "ignores": ignores, "ecrites": ecrites, "suivi": suivi}

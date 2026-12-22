@@ -11,6 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
+from ecriture import majuscules
+from ecriture.majuscules import ranger
+
 ARCHIVE = Path(__file__).with_name("uji.zip")
 ADRESSE = "https://archive.ics.uci.edu/static/public/177/uji+pen+characters+version+2.zip"
 PAS = 0.15        # distance entre deux points, en hauteur de « x »
@@ -262,9 +265,17 @@ def z_choisi(traits):
 
 
 def q_choisi(traits):
-    """q : le rond et la queue sous la ligne, puis la petite barre qui la traverse."""
-    return (en_deux_traits("HBH", "", (0.5, 1.2), (-1, 0.2))(traits) and traits[0][:, 1].min() < -0.4
-            and croisement(*traits) is not None)
+    """q : le rond et la queue sous la ligne, d'un seul trait, sans barre."""
+    return en_montees("HBH", False, depart=(0.4, 1.2), bas=(-9, -0.4))(traits) and bool(traits[0][-1, 1] < -0.3)
+
+
+def sans_barre(traits):
+    """Le jeu est espagnol : beaucoup y barrent la queue du q. On enlève cette petite barre, on garde le reste du geste."""
+    if len(traits) == 2:
+        largeur, hauteur = np.abs(traits[1][-1] - traits[1][0])
+        if largeur > hauteur and croisement(*traits) is not None:
+            return traits[:1]
+    return traits
 
 
 # Lettres que l'on trace de plusieurs façons : le réseau n'en apprend qu'une, sinon il hésite entre elles.
@@ -279,7 +290,7 @@ FACONS = {"x": x_choisi, "l": l_choisi, "f": f_choisi, "t": t_choisi, "h": h_cho
           "u": en_montees("HBH", False, depart=(0.6, 9), haut=(0, 1.5), bas=(-0.5, 9)),
           "k": en_deux_traits("HB", "H", (1.0, 9), (-0.35, 0.5)),                  # barre et bras, puis la jambe
           "y": en_montees("HBHB", False, depart=(0.5, 9), bas=(-9, -0.4)),
-          "z": z_choisi, "q": q_choisi}
+          "z": z_choisi, "q": q_choisi, **majuscules.FACONS}
 
 
 def charger():
@@ -287,7 +298,7 @@ def charger():
     car = ajouter_accents_francais(redresser(lire()))
     exemples = []
     for (c, personne, essai), traits in sorted(car.items()):
-        pos, etats = en_sequence(traits)
+        pos, etats = en_sequence(sans_barre(traits) if c == "q" else ranger(c, traits))
         if len(pos) <= MAX_POINTS:
             exemples.append((c, personne, essai, pos.astype(np.float32), etats))
     return "".join(sorted({e[0] for e in exemples})), exemples

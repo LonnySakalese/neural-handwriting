@@ -1,5 +1,9 @@
 """Apprend à écrire groupe par groupe : python -m ecriture.groupes <numéro du groupe> [<tour> [<lettres>]]
 
+Le groupe 7 contient toutes les majuscules. Il a son propre réseau, qui part de ce que savent les minuscules :
+elles ne sont donc ni révisées, ni modifiées. `python -m ecriture.groupes 7 --departs 3` lance trois entraînements
+en même temps, avec des hasards différents, et garde le premier validé.
+
 Avec un tour, reprend l'essai précédent à ce tour, en apprentissage fin. Avec des lettres en plus, reprend l'essai précédent à ce tour, travaille d'abord ces lettres seules,
 puis les assemble avec toutes les autres. Exemple : python -m ecriture.groupes 2 10 f
 
@@ -7,27 +11,31 @@ Un groupe repart du réseau du groupe précédent et révise ses lettres. Il n'e
 deux juges reconnaissent plus de 95 % des tracés de chaque lettre, nouvelles et anciennes.
 """
 import json
+import multiprocessing
 import os
 import sys
 import time
 from pathlib import Path
 
-os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")  # avant NumPy : plus de fils ralentit sur 4 cœurs
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1" if "--departs" in sys.argv else "2")  # avant NumPy : plus de fils ralentit
 import numpy as np
 
-from ecriture.lecteur import JugeGeste, Lecteur
-from ecriture.plan import planifier
+from ecriture.lecteur import AUTRE, JUMELLES, JugeGeste, Lecteur
+from ecriture.plan import ACCROCHE, planifier
 from ecriture.reseau import Stylo, assembler
 from ecriture.traits import FACONS, charger, en_traits
 
 DOSSIER = Path(__file__).with_name("modeles")
 ESSAIS = DOSSIER / "essais"  # le réseau à chaque tour, pour étudier ses erreurs ; ne vaut pas validation
-GROUPES = ("aiox", "ltefh", "cgsj", "mnvw", "bdpru", "kyzq")
+GROUPES = ("aiox", "ltefh", "cgsj", "mnvw", "bdpru", "kyzq", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+MAJUSCULES = 7      # ce groupe a son propre réseau
 SEUIL = 0.95
 PERSONNE = 1        # la seule écriture que l'on garde ; les autres servent d'exemples
 SOIN = 0.8
 LOT, LOTS_PAR_TOUR, TOURS_MAX = 32, 150, 40
 TOURS_SEULES = 2
+TOURS_RAPIDES = 12        # ensuite, apprentissage fin
+ASSEZ_BON = 0.85          # le test avec contrôleur est long : inutile tant que le réseau seul est loin du but
 
 
 def deformer(exemple, r):
@@ -76,32 +84,43 @@ class Entraineur:
         return sum(pertes)
 
 
-def apprendre(numero, reprise=None, seules="", graine=0):
-    """Renvoie True si le groupe est validé (et enregistré)."""
-    nouvelles, anciennes = GROUPES[numero - 1], "".join(GROUPES[:numero - 1])
-    lettres = anciennes + nouvelles
+def preparer(numero):
+    """(exemples de chaque lettre, les deux juges). Long : à ne faire qu'une fois pour plusieurs entraînements."""
+    lettres = GROUPES[numero - 1] if numero == MAJUSCULES else "".join(GROUPES[:numero])
     exemples = charger()[1]
     lecteur = Lecteur(exemples, lettres)
     print("Lecteur, vraies lettres reconnues :", " ".join(f"{c} {v:.0%}" for c, v in lecteur.reussite.items()), flush=True)
+    par_lettre = {c: [x for x in exemples if x[0] == c and (c not in FACONS or FACONS[c](en_traits(x[3], x[4])))]
+                  for c in lettres}
+    print("Exemples :", " ".join(f"{c} {len(v)}" for c, v in par_lettre.items()), flush=True)
+    refus = {AUTRE: [x for x in exemples if x[0] in JUMELLES]} if numero == MAJUSCULES else {}
+    juges = lecteur, JugeGeste(par_lettre | refus)
+    print("Juge du geste :", " ".join(f"{c} {v:.0%}" for c, v in juges[1].reussite.items()), flush=True)
+    return par_lettre, juges
+
+
+def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
+    """Renvoie True si le groupe est validé (et enregistré)."""
+    par_lettre, juges = prepare or preparer(numero)
+    lettres, nouvelles = "".join(par_lettre), GROUPES[numero - 1]
+    essai = f"groupe_{numero}" + (f"_depart_{graine}" if graine else "")
     avant = DOSSIER / f"groupe_{numero - 1}.npz"
     if numero > 1 and not avant.exists():
         sys.exit(f"Le groupe {numero - 1} doit d'abord être validé.")
     if reprise:
-        avant = ESSAIS / f"groupe_{numero}_tour_{reprise:02d}.npz"
-    stylo = Stylo.charger(avant) if numero > 1 or reprise else Stylo("".join(sorted("".join(GROUPES))), graine)
+        avant = ESSAIS / f"{essai}_tour_{reprise:02d}.npz"
+    stylo = Stylo.charger(avant) if numero > 1 or reprise else Stylo("".join(sorted("".join(GROUPES[:MAJUSCULES - 1]))), graine)
+    if numero == MAJUSCULES:
+        stylo.alphabet = stylo.alphabet.upper()  # chaque majuscule part de sa minuscule
     r = np.random.default_rng(graine)
-    par_lettre = {c: [x for x in exemples if x[0] == c and (c not in FACONS or FACONS[c](en_traits(x[3], x[4])))]
-                  for c in lettres}
-    print("Exemples :", " ".join(f"{c} {len(v)}" for c, v in par_lettre.items()), flush=True)
-    juges = lecteur, JugeGeste(par_lettre)
-    print("Juge du geste :", " ".join(f"{c} {v:.0%}" for c, v in juges[1].reussite.items()), flush=True)
-    stylo.plans = {c: planifier(v) for c, v in par_lettre.items()}
+    stylo.plans = {c: planifier(v, c in ACCROCHE) for c, v in par_lettre.items()}
     e = Entraineur(stylo, graine)
     # Lettres que la personne imitée ne trace pas de la façon choisie : on les étudiera aussi « avec sa main ».
     adoptees = {c for c in lettres if not any(x[1] == PERSONNE for x in par_lettre[c])}
     besoin = {c: 1.0 if c in nouvelles else 0.4 for c in lettres}
     debut, suite, scores = time.time(), 0, {}
-    for tour in range(1, TOURS_MAX + 1):
+    longueur = 3 if numero == MAJUSCULES else 1  # 26 lettres nouvelles d'un coup
+    for tour in range(1, TOURS_MAX * longueur + 1):
         etude = seules if seules and tour <= TOURS_SEULES else lettres
         parts = np.array([besoin[c] for c in etude]) / sum(besoin[c] for c in etude)
         perte = 0
@@ -109,26 +128,29 @@ def apprendre(numero, reprise=None, seules="", graine=0):
             choix = r.choice(list(etude), LOT, p=parts)
             lot = [deformer(par_lettre[c][r.integers(len(par_lettre[c]))], r) for c in choix]
             lot = [(x[0], PERSONNE, *x[2:]) if x[0] in adoptees and r.random() < 0.5 else x for x in lot]
-            perte += e.lot(lot, 0.002 if tour <= 12 and (seules or not reprise) else 0.0007) / LOTS_PAR_TOUR
+            perte += e.lot(lot, 0.002 if tour <= TOURS_RAPIDES * longueur and (seules or not reprise) else 0.0007) / LOTS_PAR_TOUR
         seul = tester(e.lisse, juges, lettres, 100, 1000 + tour)
-        scores = tester(e.lisse, juges, lettres, 100, 1000 + tour, controle=True)
+        pret = np.mean(list(seul.values())) > ASSEZ_BON
+        scores = tester(e.lisse, juges, lettres, 100, 1000 + tour, controle=True) if pret else {}
         rates = " ".join(f"{c} {v:.0%}" for c, v in sorted(seul.items(), key=lambda x: x[1]) if v <= SEUIL)
         print(f"         seul : moyenne {np.mean(list(seul.values())):.1%}, sous la barre : {rates or 'aucune'}")
         print(f"tour {tour:2d}{' seules' if etude != lettres else ''}  erreur {perte:6.3f}  " + " ".join(f"{c} {v:.0%}" for c, v in scores.items())
               + f"  {time.time() - debut:.0f} s", flush=True)
         ESSAIS.mkdir(parents=True, exist_ok=True)
-        e.lisse.sauver(ESSAIS / f"groupe_{numero}_tour_{tour:02d}.npz")
+        e.lisse.sauver(ESSAIS / f"{essai}_tour_{tour:02d}.npz")
         # Correction : une lettre ratée revient plus souvent au tour suivant.
         besoin = {c: (1.0 if c in nouvelles else 0.4) + 4 * (1 - v) for c, v in seul.items()}
-        suite = suite + 1 if min(scores.values()) > SEUIL else 0
+        suite = suite + 1 if pret and min(scores.values()) > SEUIL else 0
         if suite >= 3 and (tour >= 10 or reprise):
             # Nouveaux tracés, jamais utilisés pour décider.
-            seul = tester(e.lisse, juges, lettres, 200, 7)
+            seul = tester(e.lisse, juges, lettres, 200, 7 + graine)
             print("Examen, réseau seul :", " ".join(f"{c} {v:.1%}" for c, v in seul.items()), flush=True)
-            examen = tester(e.lisse, juges, lettres, 200, 7, controle=True)
+            examen = tester(e.lisse, juges, lettres, 200, 7 + graine, controle=True)
             print("Examen final, avec contrôleur :", " ".join(f"{c} {v:.1%}" for c, v in examen.items()), flush=True)
             if min(examen.values()) > SEUIL:
                 DOSSIER.mkdir(exist_ok=True)
+                if prepare:  # plusieurs départs : le parent choisit et enregistre
+                    return examen, seul, e.lisse
                 e.lisse.sauver(DOSSIER / f"groupe_{numero}.npz")
                 (DOSSIER / f"groupe_{numero}.json").write_text(json.dumps({"lettres": lettres, "examen": examen, "seul": seul}), "utf-8")
                 print(f"Groupe {numero} validé par les juges.", flush=True)
@@ -138,8 +160,45 @@ def apprendre(numero, reprise=None, seules="", graine=0):
     return False
 
 
+def _depart(numero, graine, prepare, reponses):
+    ESSAIS.mkdir(parents=True, exist_ok=True)
+    sys.stdout = open(ESSAIS / f"journal_{numero}_{graine}.txt", "w", encoding="utf-8")
+    reponses.put((graine, apprendre(numero, graine=graine, prepare=prepare)))
+
+
+def plusieurs_departs(numero, nombre):
+    """Lance `nombre` entraînements à la fois. Le premier validé passe un examen de plus, sur des tracés neufs."""
+    prepare = preparer(numero)
+    reponses = multiprocessing.Queue()
+    departs = [multiprocessing.Process(target=_depart, args=(numero, g, prepare, reponses), daemon=True) for g in range(nombre)]
+    for d in departs:
+        d.start()
+    try:
+        for _ in departs:
+            graine, reussite = reponses.get()
+            print(f"Départ {graine} :", "validé" if reussite else "non validé", flush=True)
+            if not reussite:
+                continue
+            _, seul, stylo = reussite
+            examen = tester(stylo, prepare[1], "".join(prepare[0]), 200, 5000 + graine, controle=True)
+            print("Examen de confirmation :", " ".join(f"{c} {v:.1%}" for c, v in examen.items()), flush=True)
+            if min(examen.values()) > SEUIL:
+                stylo.sauver(DOSSIER / f"groupe_{numero}.npz")
+                (DOSSIER / f"groupe_{numero}.json").write_text(
+                    json.dumps({"lettres": "".join(prepare[0]), "examen": examen, "seul": seul}), "utf-8")
+                print(f"Groupe {numero} validé par les juges.", flush=True)
+                return True
+    finally:
+        for d in departs:
+            d.terminate()
+    print(f"Groupe {numero} non validé.", flush=True)
+    return False
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
+    if len(a) == 3 and a[1] == "--departs" and a[0] in map(str, range(1, len(GROUPES) + 1)) and a[2] in ("2", "3", "4"):
+        sys.exit(0 if plusieurs_departs(int(a[0]), int(a[2])) else 1)
     if len(a) not in (1, 2, 3) or a[0] not in map(str, range(1, len(GROUPES) + 1)) or not all(q.isdigit() for q in a[1:2]) or (
             len(a) == 3 and not set(a[2]) <= set("".join(GROUPES[:int(a[0])]))):
         sys.exit(__doc__)

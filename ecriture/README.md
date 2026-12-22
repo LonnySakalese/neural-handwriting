@@ -18,6 +18,7 @@ La page s'ouvre sur http://127.0.0.1:8766. Elle utilise le dernier groupe valid�
 4. m n v w
 5. b d p r u
 6. k y z q
+7. les 26 majuscules, dans un réseau à part qui part des minuscules sans les modifier
 
 Pour chaque groupe, `python -m ecriture.groupes <numéro>` :
 
@@ -42,23 +43,29 @@ Il trace les lettres une par une, sans les lier. Les espaces et les retours à l
 
 ## La machine à états
 
-Chaque lettre a un plan (`plan.py`), tiré de ses vrais exemples : ses étapes, leur forme et la longueur du tracé. Il sert deux fois :
+Chaque lettre a un plan (`plan.py`), tiré de ses vrais exemples : ses étapes, leur forme et la longueur du tracé. Il sert trois fois :
 
 - **Progression.** À chaque point, le réseau sait quelle part de la lettre est tracée, et combien de traits, de sommets et de creux sont passés.
+- **Pose.** Quand le stylo se lève au milieu d'une lettre, le contrôleur calcule où le reposer à partir des traits déjà tracés. Il vérifie ensuite la longueur, la pente et le contact du nouveau trait.
 - **Contrôle.** Une étape mal formée, un arrêt trop tôt ou un tracé trop long renvoient à la dernière étape correcte. Si le tracé fini ressemble plus à une autre lettre faite des mêmes étapes (n et u, v et r), la lettre est refaite.
 
 Le contrôleur n'utilise jamais les juges. L'examen note le réseau seul et avec contrôleur ; c'est la seconde note qui valide.
+
+## Voir ce qui se passe
+
+Sous le texte écrit, la page montre le réseau au travail, point par point : ce qu'il reçoit, ses 160 neurones, les zones où il hésite à aller, sa décision de lever le stylo, et les corrections du contrôleur. Ce sont ses vraies valeurs (`suivre` dans `reseau.py`).
 
 ## Fichiers
 
 | Fichier | Rôle |
 |---|---|
 | `traits.py` | Lit les gestes réels et choisit la façon de tracer |
+| `majuscules.py` | L'ordre des traits et la façon de tracer les majuscules |
 | `reseau.py` | Le réseau et la rétropropagation |
 | `plan.py` | Le plan de chaque lettre et le contrôle du tracé |
 | `lecteur.py` | Les deux juges |
 | `groupes.py` | L'entraînement par groupes, enregistré dans `modeles/` |
-| `ecrire.py` | La mise en page |
+| `ecrire.py` | La mise en page, et le choix du réseau pour chaque caractère |
 | `serveur.py`, `page.html` | La page et le test |
 
 Tests : `python -m pytest tests/test_ecriture.py`

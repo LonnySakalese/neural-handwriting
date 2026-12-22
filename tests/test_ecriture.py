@@ -2,9 +2,9 @@ import numpy as np
 import pytest
 
 from ecriture import traits
-from ecriture.ecrire import ecrire
+from ecriture.ecrire import Plume, ecrire
 from ecriture.reseau import Progression, Stylo, assembler
-from ecriture.plan import formes, juger, planifier
+from ecriture.plan import formes, juger, planifier, viser
 from ecriture.groupes import GROUPES
 from ecriture.lecteur import JugeGeste, forme
 from ecriture.serveur import MOTS, lire_demande
@@ -69,9 +69,11 @@ def test_mise_en_page(stylo):
 
 
 def test_les_groupes_couvrent_l_alphabet():
-    assert sorted("".join(GROUPES)) == list("abcdefghijklmnopqrstuvwxyz")
+    assert sorted("".join(GROUPES[:6])) == list("abcdefghijklmnopqrstuvwxyz")
+    assert GROUPES[6] == "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    assert set("".join(MOTS[7])) >= set(GROUPES[6])
     for n, mots in MOTS.items():
-        assert set("".join(mots)) <= set("".join(GROUPES[:n]))
+        assert set("".join(mots)) <= set("".join(GROUPES[:n]) + " ")
 
 
 def test_forme_distingue_les_directions():
@@ -184,10 +186,110 @@ def test_tracer_controle_se_termine(stylo):
     assert stylo.reprises.tolist() == [12, 0]
 
 
-def test_z_et_q_gardent_leur_barre():
+def test_z_garde_sa_barre():
     z = np.array([[0., 1], [1, 1], [0, 0], [1, 0]])
     barre = np.array([[.2, .5], [.8, .5]])
     assert traits.z_choisi([z, barre])
     assert not traits.z_choisi([z])
     assert not traits.z_choisi([z, barre + [2, 0]])
-    assert not traits.q_choisi([z, barre])
+
+
+def test_q_sans_barre():
+    q = np.array([[.8, .8], [.2, .9], [0, .4], [.3, 0], [.8, .9], [.8, -.9]])
+    barre = np.array([[.5, -.5], [1.1, -.45]])
+    assert traits.q_choisi([q]) and not traits.q_choisi([q, barre])
+    assert len(traits.sans_barre([q, barre])) == 1
+    assert len(traits.sans_barre([q, barre + [3, 0]])) == 2  # ne traverse pas la queue : autre geste
+
+
+def lettre_z(k=0, haut=0.0, longueur=.6, decale=0.0):
+    zigzag = np.array([[0., 1], [1, 1], [.5, .5], [0, 0], [1, 0]]) + [0, decale]
+    barre = np.array([[.2, .5 + haut], [.2 + longueur, .5 + haut]]) + [0, decale]
+    pos, etats = traits.en_sequence([zigzag * (1 + k / 50), barre * (1 + k / 50)])
+    return "z", k, 1, pos, etats
+
+
+def test_le_deuxieme_trait_vise_le_premier():
+    plan = planifier([lettre_z(k) for k in range(6)], accroche=True)
+    for decale in (0, .4):  # si le premier trait est trop haut, la cible le suit
+        _, _, _, pos, etats = lettre_z(decale=decale)
+        fin = np.flatnonzero(etats == traits.LEVE)[0] + 1
+        cible = viser(plan, pos[:fin], etats[:fin], np.array([3., 3.]))
+        np.testing.assert_allclose(cible, [.2, .5 + decale], atol=.08)
+    assert viser(planifier([lettre_z()] * 6), pos[:fin], etats[:fin], np.array([3., 3.])).tolist() == [3, 3]
+
+
+def test_accroche_verifiee_a_la_fin():
+    plans = {"z": planifier([lettre_z(k) for k in range(6)], accroche=True)}
+    avis = lambda e: juger(plans, "z", e[3], e[4], 1, True)
+    assert avis(lettre_z(2)) == "bon"
+    assert avis(lettre_z(2, longueur=.2)) == "etape"  # trop courte, ne traverse pas
+
+
+def test_le_stylo_se_repose_sur_la_cible(stylo, monkeypatch):
+    """Le réseau perçoit la position corrigée, et le saut correspond à ce mouvement."""
+    monkeypatch.setattr("ecriture.reseau.viser", lambda plan, pos, etats, point: np.array([.3, .4]))
+    stylo.plans = {"a": {"longueur": 100.0, "min": 0, "max": 9, "modeles": [{"signature": [0] * 99, "moyenne": [], "ecart": [], "limite": 9}]}}
+    monkeypatch.setattr("ecriture.reseau.juger", lambda *a: "bon")
+    vus, pas = [], stylo._pas
+    monkeypatch.setattr(stylo, "_pas", lambda x, h, c: (vus.append(x[0, :10].copy()), pas(x, h, c))[1])
+    pos, etats = stylo.tracer("a", graine=3, soin=0, controle=True)[0]
+    leves = np.flatnonzero(etats[:-1] == traits.LEVE) + 1
+    assert len(leves)
+    np.testing.assert_allclose(pos[leves], [[.3, .4]] * len(leves))
+    x = assembler(stylo, [("a", 0, 1, pos, etats)], np.float64)["x"][:, 0]
+    np.testing.assert_allclose(np.array(vus), x, atol=1e-9)
+
+
+def test_suivi_du_trace(stylo):
+    """Le suivi ne change rien au tracé, et permet de le refaire point par point, reprises comprises."""
+    stylo.plans = {"a": {"longueur": 1.0, "min": .9, "max": 1.0, "modeles": []}}  # force des reprises
+    temoin = stylo.tracer("ba", graine=1, controle=True)
+    assert stylo.suivi == []
+    dessins = stylo.tracer("ba", graine=1, controle=True, suivre=1)
+    for (p, e), (p2, e2) in zip(temoin, dessins):
+        np.testing.assert_array_equal(p, p2)
+        np.testing.assert_array_equal(e, e2)
+    refait = []
+    for e in stylo.suivi:
+        refait[e["n"]:] = [e["pos"]]
+    np.testing.assert_allclose(refait, dessins[1][0])
+    assert sum(e["reprise"] for e in stylo.suivi) == stylo.reprises[1] == 12
+    d = ecrire(stylo, "b a", graine=1, suivre=0)
+    assert d["ecrites"] == "ba" and len(d["suivi"][0]["neurones"]) == 160
+    assert ecrire(stylo, "ba", graine=1, suivre=9)["suivi"] == []
+
+
+def test_plume_choisit_le_bon_reseau():
+    petit, grand = Stylo("ab", graine=1), Stylo("AB", graine=2)
+    plume = Plume([(petit, "ab"), (grand, "AB")])
+    d = plume.tracer("aBbA", graine=4, suivre=1)
+    for i, (stylo, lettres, k) in enumerate([(petit, "ab", 0), (grand, "BA", 0), (petit, "ab", 1), (grand, "BA", 1)]):
+        np.testing.assert_array_equal(d[i][0], stylo.tracer(lettres, graine=4)[k][0])
+    assert np.allclose(plume.suivi[-1]["pos"], d[1][0][-1])
+    assert ecrire(plume, "aB é", graine=1)["ecrites"] == "aB"
+
+
+def test_majuscules_dans_un_ordre_unique():
+    barre = lambda x: np.array([[x, 1.5], [x, .7], [x, 0]])
+    milieu = np.array([[0., .8], [1, .8]])
+    h = traits.ranger("H", [barre(0.), milieu, barre(1.)])
+    assert h[0][0, 0] == 0 and h[1][0, 0] == 1 and h[2] is milieu
+    assert traits.FACONS["H"](h) and not traits.FACONS["H"]([barre(0.), milieu, barre(1.)])
+    chapeau, crochet = np.array([[0., 1.5], [1, 1.5]]), np.array([[.6, 1.5], [.6, .2], [.3, 0], [0, .2]])
+    assert len(traits.ranger("J", [chapeau, crochet])) == 1
+    assert not traits.FACONS["I"]([barre(0.) * .6])  # trop petit pour une majuscule
+
+
+def test_accroche_a_trois_traits():
+    def lettre(k, y2=1.45, y3=.8):
+        t = [np.array([[0., 1.5], [0, 0]]), np.array([[0., y2], [.8, y2]]), np.array([[0., y3], [.6, y3]])]
+        return ("F", k, 1, *traits.en_sequence([x * (1 + k / 50) for x in t]))
+    plans = {"F": planifier([lettre(k) for k in range(6)], accroche=True)}
+    assert len(plans["F"]["accroche"]) == 2
+    _, _, _, pos, etats = lettre(0)
+    for n, y in enumerate((1.45, .8)):
+        fin = np.flatnonzero(etats == traits.LEVE)[n] + 1
+        np.testing.assert_allclose(viser(plans["F"], pos[:fin], etats[:fin], np.array([5., 5.])), [0, y], atol=.06)
+    assert juger(plans, "F", *lettre(2)[3:], 1, True) == "bon"
+    assert juger(plans, "F", *lettre(2, y3=.2)[3:], 1, True) != "bon"  # barre du milieu trop basse

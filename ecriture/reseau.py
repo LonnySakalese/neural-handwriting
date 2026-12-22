@@ -8,7 +8,7 @@ import json
 
 import numpy as np
 
-from ecriture.plan import juger
+from ecriture.plan import juger, viser
 from ecriture.traits import FIN, LEVE, MAX_POINTS, PAS, TRACE
 
 NB_G = 10                     # gaussiennes
@@ -129,16 +129,17 @@ class Stylo:
         return *pertes, g
 
     # --- écriture ----------------------------------------------------------------------------------
-    def tracer(self, texte, style=None, soin=0.8, graine=None, controle=False):
+    def tracer(self, texte, style=None, soin=0.8, graine=None, controle=False, suivre=None):
         """Trace chaque caractère de `texte` (tous dans l'alphabet). Renvoie [(positions, états), ...].
 
         style : numéro de personne, ou vecteur de style. soin : 0 = au hasard du réseau, 1 = très appliqué.
         controle : suit le plan de chaque lettre ; un tracé qui déborde ou s'arrête trop tôt reprend à la
         dernière étape correcte (`self.reprises` compte ces reprises).
+        suivre : numéro d'un caractère ; `self.suivi` garde alors ce que le réseau a fait à chaque point.
         """
         r = np.random.default_rng(graine)
         p, N = self.p, len(texte)
-        self.reprises = np.zeros(N, int)
+        self.reprises, self.suivi = np.zeros(N, int), []
         if N == 0:
             return []
         if style is None:
@@ -160,7 +161,7 @@ class Stylo:
             i, n = actifs, len(actifs)
             prog = Progression.de({k: e[k][i] for k in Progression.CLES})
             x = entree(e["mouvement"][i], e["etat"][i], e["pos"][i], prog.valeurs(reference[i])).astype(type_)
-            h, c, _ = self._pas(np.hstack([x, fixe[i]]), e["h"][i], e["c"][i])
+            h, c, portes = self._pas(np.hstack([x, fixe[i]]), e["h"][i], e["c"][i])
             parts, mx, my, ex, ey, tr, s = self._decouper(h @ p["V"] + p["bv"])
             pi, l = softmax(parts / max(temperature, 0.05)), np.arange(n)
             k = (pi.cumsum(1) > r.random((n, 1)) * 0.999999).argmax(1)
@@ -170,6 +171,20 @@ class Stylo:
                                   my[l, k] + (ey[l, k] + SIGMA_MIN) * (rho * a + np.sqrt(1 - rho ** 2) * b)], 1)
             etat = (softmax(s / max(temperature, 0.3)).cumsum(1) > r.random((n, 1)) * 0.999999).argmax(1)
             pos = e["pos"][i] + mouvement * PAS
+            voulu = pos.copy()
+            for j in np.flatnonzero(suivis[i] & (e["etat"][i] == LEVE) & (e["n"][i] > 0)):  # le stylo va se reposer
+                z, m = i[j], e["n"][i[j]]
+                pos[j] = viser(self.plans[texte[z]], P[z, :m], Q[z, :m], pos[j])
+                mouvement[j] = (pos[j] - e["pos"][z]) / PAS  # le réseau doit savoir où il est vraiment
+            vu = np.flatnonzero(i == suivre) if suivre is not None else ()
+            for j in vu:
+                self.suivi.append({
+                    "n": int(e["n"][suivre]), "entree": x[j], "neurones": h[j],
+                    "garde": portes[2][j].mean(), "ecrit": portes[1][j].mean(),
+                    "parts": pi[j], "centres": e["pos"][suivre] + np.stack([mx[j], my[j]], 1) * PAS,
+                    "largeurs": (np.stack([ex[j], ey[j]], 1) + SIGMA_MIN) * PAS * np.sqrt(temperature), "pente": RHO_MAX * tr[j],
+                    "zone": int(k[j]), "stylo": softmax(s[j] / max(temperature, 0.3)), "etat": int(etat[j]),
+                    "voulu": voulu[j], "pos": pos[j].copy(), "avis": None, "reprise": False, "etape": False})
             prog.avancer(pos, mouvement, e["etat"][i] != TRACE)
             P[i, e["n"][i]], Q[i, e["n"][i]] = pos, etat
             for nom, v in {"h": h, "c": c, "pos": pos, "mouvement": mouvement, "etat": etat, **prog.e}.items():
@@ -181,7 +196,10 @@ class Stylo:
             for j in np.flatnonzero(suivis[i] & (fini | nouvelle | (avancement > 1))):
                 z, m = i[j], e["n"][i[j]]
                 avis = juger(self.plans, texte[z], P[z, :m], Q[z, :m], avancement[j], fini[j])
-                if avis != "bon" and self.reprises[z] < 12:
+                reprend = avis != "bon" and self.reprises[z] < 12
+                if z == suivre:
+                    self.suivi[-1].update(avis=avis, reprise=bool(reprend), etape=bool(nouvelle[j]))
+                if reprend:
                     self.reprises[z] += 1
                     # À la 3e reprise, on refait toute la lettre.
                     retour = depart if avis == "lettre" or self.reprises[z] % 3 == 0 else etape

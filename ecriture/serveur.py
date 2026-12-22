@@ -2,14 +2,15 @@
 import json
 import os
 import sys
+import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 
-from ecriture.ecrire import ecrire
-from ecriture.groupes import DOSSIER, PERSONNE, SOIN
+from ecriture.ecrire import Plume, ecrire
+from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE, SOIN
 from ecriture.reseau import Stylo
 
 PORT = 8766
@@ -18,17 +19,20 @@ MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         3: ["glace", "jolis", "cageots"],
         4: ["wagon", "vitamine", "maman"],
         5: ["bordure", "parapluie", "drap"],
-        6: ["kayak", "quiz", "quinze"]}  # mots du test à l'œil, avec les seules lettres déjà apprises
+        6: ["kayak", "quiz", "quinze"],
+        7: ["PORTEZ CE VIEUX WHISKY", "AU JUGE BLOND QUI FUME", "Zoe Max Clown"]}  # mots du test à l'œil, avec les seules lettres déjà apprises
 
 
 def dernier_groupe():
-    """(numéro, réseau, lettres apprises) du dernier groupe validé par le lecteur, ou None."""
+    """(numéro, plume, lettres apprises) du dernier groupe validé par le lecteur, ou None."""
     numeros = [int(f.stem[7:]) for f in DOSSIER.glob("groupe_*.npz")]
     if not numeros:
         return None
-    n = max(numeros)
-    lettres = json.loads((DOSSIER / f"groupe_{n}.json").read_text("utf-8"))["lettres"]
-    return n, Stylo.charger(DOSSIER / f"groupe_{n}.npz"), lettres
+    minuscules = [n for n in numeros if n < MAJUSCULES]
+    plume = Plume([(Stylo.charger(DOSSIER / f"groupe_{n}.npz"),
+                    json.loads((DOSSIER / f"groupe_{n}.json").read_text("utf-8"))["lettres"])
+                   for n in ([max(minuscules)] if minuscules else []) + [n for n in numeros if n == MAJUSCULES]])
+    return max(numeros), plume, plume.alphabet
 
 
 def lire_demande(d):
@@ -36,12 +40,14 @@ def lire_demande(d):
     soin, largeur = float(d.get("soin", SOIN)), float(d.get("largeur", 40))
     if not (0 <= soin <= 1 and 5 <= largeur <= 200):
         raise ValueError("réglage")
+    suivre = d.get("suivre")
     return {"texte": str(d.get("texte", ""))[:600], "style": PERSONNE, "soin": soin, "largeur": largeur,
-            "graine": abs(int(d.get("graine", 0)))}
+            "graine": abs(int(d.get("graine", 0))), "suivre": None if suivre is None else abs(int(suivre))}
 
 
 class Serveur(BaseHTTPRequestHandler):
     groupe, stylo, lettres = 0, None, ""
+    verrou = threading.Lock()  # le réseau garde le suivi du dernier tracé : une demande à la fois
 
     def _repondre(self, code, corps, genre="application/json"):
         if not isinstance(corps, bytes):
@@ -66,7 +72,7 @@ class Serveur(BaseHTTPRequestHandler):
             return self._repondre(200, PAGE.read_bytes(), "text/html")
         if self.path == "/infos":
             return self._repondre(200, {"groupe": self.groupe, "lettres": self.lettres,
-                                        "mots": MOTS.get(self.groupe, [])})
+                                        "mots": (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, [])})
         self._repondre(404, {"erreur": "introuvable"})
 
     def do_POST(self):
@@ -81,7 +87,9 @@ class Serveur(BaseHTTPRequestHandler):
             reglages = lire_demande(json.loads(self.rfile.read(taille)))
         except (ValueError, TypeError, AttributeError, OverflowError):
             return self._repondre(400, {"erreur": "demande illisible"})
-        self._repondre(200, ecrire(self.stylo, lettres=self.lettres, **reglages))
+        with self.verrou:
+            page = ecrire(self.stylo, lettres=self.lettres, **reglages)
+        self._repondre(200, page)
 
     def log_message(self, *_):
         pass

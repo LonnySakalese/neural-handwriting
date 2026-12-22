@@ -13,6 +13,7 @@ from ecriture.traits import TRACE
 H, L, FLOU, CACHE = 9, 8, 0.55, 256
 AUTRE = "?"
 PAS_DES_LETTRES = "3478?@$€%"  # pour que le lecteur sache encore dire « ? » quand il connaît tout l'alphabet
+JUMELLES = "cosuvwxz"          # minuscules de même forme que leur majuscule : trop petites, donc refusées
 
 
 def forme(pos, etats):
@@ -79,7 +80,9 @@ class Lecteur:
     def __init__(self, exemples, lettres, graine=0):
         r = np.random.default_rng(graine)
         self.reponses = lettres + AUTRE
-        ex = [e for e in exemples if (e[0].islower() and e[0].isascii()) or e[0] in PAS_DES_LETTRES]
+        famille = str.isupper if lettres.isupper() else str.islower
+        autres = PAS_DES_LETTRES + (JUMELLES if lettres.isupper() else "")
+        ex = [e for e in exemples if (famille(e[0]) and e[0].isascii()) or e[0] in autres]
         Y = np.array([self.reponses.index(e[0]) if e[0] in lettres else len(lettres) for e in ex])
         qui = np.array([e[1] for e in ex])
         X = [formes([(e[3], e[4]) for e in ex])] + [formes([(varier(e[3], r), e[4]) for e in ex]) for _ in range(3)]
@@ -100,9 +103,10 @@ class JugeGeste:
     """Cherche les 5 vrais gestes les plus proches. Répond « ? » si aucun ne ressemble vraiment."""
 
     def __init__(self, par_lettre):
+        """`par_lettre[AUTRE]`, s'il existe, contient des gestes à refuser."""
         exemples = [e for v in par_lettre.values() for e in v]
         self.gestes = np.array([self._geste(e[3]) for e in exemples])
-        self.lettres = np.array([e[0] for e in exemples])
+        self.lettres = np.array([c for c, v in par_lettre.items() for _ in v])
         qui = np.array([e[1] for e in exemples])
         d = ((self.gestes[:, None] - self.gestes[None]) ** 2).sum(-1) if len(exemples) < 500 else np.array(
             [((self.gestes - g) ** 2).sum(1) for g in self.gestes])
