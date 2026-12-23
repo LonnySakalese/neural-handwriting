@@ -54,6 +54,7 @@ canvas { display:block; width:100%; }
 <body><main>
 <h1>Le réseau qui écrit au stylo</h1>
 <p id="appris"></p>
+<p><a href="/entrainement" style="color:#1b64be">Voir l'entraînement en direct</a></p>
 <section id="test" hidden>
   <div id="mots" class="boutons"></div>
   <div class="boutons notes">
@@ -67,6 +68,7 @@ canvas { display:block; width:100%; }
   <textarea id="texte" rows="2" maxlength="600" aria-label="Texte à écrire"></textarea>
   <div class="reglages">
     <label>Soin <output id="vsoin"></output><input id="soin" type="range" min="0" max="100" value="80"></label>
+    <label id="choix" hidden><span style="display:flex; gap:8px; align-items:center"><input id="attache" type="checkbox" style="width:18px; height:18px; margin:0"> Attacher les lettres</span></label>
   </div>
   <div class="boutons">
     <button class="principal">Écrire</button>
@@ -159,7 +161,7 @@ async function ecrire(anime = true) {
   if (!$('texte').value.trim()) { $('message').textContent = 'Tape un texte à écrire.'; return; }
   try {
     const reglages = {
-      texte:$('texte').value, soin:$('soin').value / 100, largeur:Math.max(5, $('feuille').clientWidth / echelle() - 2 * MARGE), graine:Math.floor(Math.random() * 1e9) };
+      texte:$('texte').value, attache:$('attache').checked, soin:$('soin').value / 100, largeur:Math.max(5, $('feuille').clientWidth / echelle() - 2 * MARGE), graine:Math.floor(Math.random() * 1e9) };
     const r = await envoyer({ ...reglages, suivre:0 });
     const d = await r.json();
     if (n !== demande) return; // une demande plus récente est partie
@@ -183,7 +185,7 @@ function libelles() {
 const bientot = () => { libelles(); clearTimeout(minuterie); minuterie = setTimeout(() => ecrire(false), 150); };
 $('f').onsubmit = e => { e.preventDefault(); ecrire(); };
 $('texte').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ecrire(); } };
-$('soin').oninput = bientot;
+$('soin').oninput = $('attache').onchange = bientot;
 $('fin').onclick = () => { cancelAnimationFrame(image); avance = total; dessiner(); };
 $('svg').onclick = () => {
   if (!page) return;
@@ -318,22 +320,23 @@ function montrerTest() {
     `${bien} bien écrits sur ${total}, soit ${Math.round(100 * bien / total)} % : ${bien / total > .95 ? 'groupe validé' : 'il faut plus de 95 %'}. ` +
     infos.mots.map(m => `${m} ${notes[m].bien}/${ESSAIS}`).join(', ');
 }
-function choisir(m) { mot = m; $('texte').value = m; montrerTest(); ecrire(); }
+function choisir(m) { mot = m; $('texte').value = m; if (infos.liaisons) $('attache').checked = true; montrerTest(); ecrire(); }
 function noter(quoi) {
   if ($('texte').value !== mot) return choisir(mot); // on ne note que le mot du test
   notes[mot][quoi]++;
-  localStorage.setItem('notes' + infos.groupe, JSON.stringify(notes));
+  localStorage.setItem('notes' + cle(), JSON.stringify(notes));
   choisir(notes[mot].bien + notes[mot].rate < ESSAIS ? mot : infos.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || mot);
 }
 $('bien').onclick = () => noter('bien'); $('rate').onclick = () => noter('rate');
+const cle = () => infos.liaisons ? 'liaisons' + infos.liaisons : infos.groupe;
 const lues = g => JSON.parse(localStorage.getItem('notes' + g) || '{}'); // les minuscules déjà notées restent notées
 const vide = () => Object.fromEntries(infos.mots.map(m => [m, { bien:0, rate:0 }]));
-$('zero').onclick = () => { notes = vide(); localStorage.removeItem('notes' + infos.groupe); if (infos.groupe === 7) localStorage.removeItem('notes6'); choisir(infos.mots[0]); };
+$('zero').onclick = () => { notes = vide(); localStorage.removeItem('notes' + cle()); if (cle() === 7) localStorage.removeItem('notes6'); choisir(infos.mots[0]); };
 fetch('/infos').then(r => r.json()).then(d => {
-  infos = d; libelles();
-  $('appris').textContent = `Groupe ${d.groupe}. ${d.lettres.length} caractères appris : ${[...d.lettres].sort((a, b) => (a < 'a') - (b < 'a') || a.localeCompare(b)).join(' ')}`;
+  infos = d; libelles(); $('choix').hidden = !d.liaisons; $('attache').checked = !!d.liaisons;
+  $('appris').textContent = `Groupe ${d.groupe}${d.liaisons ? `, liaisons ${d.liaisons}` : ''}. ${d.lettres.length} caractères appris : ${[...d.lettres].sort((a, b) => (a < 'a') - (b < 'a') || a.localeCompare(b)).join(' ')}`;
   if (!d.mots.length) { $('texte').value = [...d.lettres].join(' '); return ecrire(); }
-  $('test').hidden = false; notes = { ...vide(), ...(d.groupe === 7 ? lues(6) : {}), ...lues(d.groupe) };
+  $('test').hidden = false; notes = { ...vide(), ...(cle() === 7 ? lues(6) : {}), ...lues(cle()) };
   choisir(d.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || d.mots[0]);
 });
 </script></body></html>

@@ -30,6 +30,39 @@ Un réseau de neurones en NumPy pur (LSTM, rétropropagation à la main) trace d
 
 Lonny a validé l'ensemble à l'œil le 22 décembre 2026. Le réseau écrit le français courant.
 
+## Les lettres attachées
+
+Commencé le 23 décembre 2026. Six groupes, du plus simple au plus dur, décrits dans [ecriture/README.md](ecriture/README.md). Le groupe 1 (elle, celle, gel) est validé par les juges et à l'œil. Le groupe 2 (lune, une, menu) est validé par les juges et à l'œil. Pour entraîner la suite, il faut l'archive BRUSH dans `ecriture/brush/` (567 Mo, hors de git, usage non commercial seulement).
+
+Ce qui a débloqué le groupe 1 :
+
+1. **Entrer dans le e là où il monte.** Le e isolé commence par une barre horizontale ; dans un mot, c'est la liaison qui la remplace.
+2. **Dire au réseau la place à laisser** à la lettre suivante, sinon les lettres se chevauchent.
+3. **Quitter la première lettre près de la ligne**, ni trop haut dans sa queue, ni en pleine descente.
+4. **Former le lecteur sur de vraies lettres attachées** : il refusait de beaux e à cause de leur trait d'entrée.
+
+Ce qui a débloqué le groupe 2 :
+
+1. **Viser** l'endroit où commence la lettre suivante, comme pour k et z. Sans cible, le réseau faisait des liaisons presque deux fois trop larges, et le n ressemblait à un m.
+2. **Mesurer l'espace de bord à bord** chez les vraies personnes : la boucle du e déborde des deux côtés, et « menu » se lisait « manu ».
+3. **Ne demander que des cibles possibles**, d'après les pentes de départ et d'arrivée.
+4. **Comparer aux humains** (choix de Lonny) : les juges ne lisent que 80 % des vrais n attachés.
+
+Le groupe 3 (verre, rêve, neuf) est validé par les juges et à l'œil. Ce qui l'a débloqué :
+
+1. **Partir du haut.** Après r, v et w, la main redescend dans un creux avant de remonter. Le réseau vise la hauteur de ce creux.
+2. **Un creux peu profond** (0,62) avant une pointe : plus bas, la remontée ajoute une jambe et le n se lit m. Ce réglage est choisi à la main.
+3. **Couper à l'examen là où les vraies personnes changent de lettre.** Avant, le r gardait une longue jambe.
+4. Les réglages de la cible (`plans`) se changent sans réentraîner.
+
+Le groupe 4 (canal, madame, nuage) est validé par les juges et à l'œil. Seul le c a bloqué, car la liaison fermait son ouverture et il se lisait e. On l'aborde maintenant par le dos, puis on repasse sur son arrondi jusqu'au crochet. C'est une règle fixe dans `entrer`, pas un geste appris.
+
+Le groupe 5 (minuit, huit, lettre) est codé, mais pas encore appris : l'entraînement a été arrêté au début, à la demande de Lonny. Pour le relancer : `python -m ecriture.liaisons 5`. Les grandes lettres sont étirées à la hauteur des nôtres, et les juges voient maintenant les points et les barres. Au tour 3, le plus dur était de partir de w, v et r.
+
+**Après le groupe 6 : le mode « naturel »** (demandé par Lonny). Trois réglages dans la page : détaché, attaché, naturel. En mode naturel, le réseau choisit quand lever le stylo à l'intérieur d'un mot. Il l'apprend chez les personnes de BRUSH qui attachent beaucoup : 7 sur 170 lient plus de 80 % de leurs lettres, et elles écrivent d'un seul trait 72 % des mots d'au moins 5 lettres. La personne du milieu, elle, ne lie que 4 % de ses lettres. Avec si peu de personnes, vérifier qu'on n'imite pas une seule main.
+
+Pour suivre un entraînement : http://127.0.0.1:8766/entrainement. Lonny ne peut pas juger une image de poids bruts : montrer des mesures lisibles.
+
 ## La méthode
 
 - Un groupe à la fois. Plus de 95 % sur **chaque** lettre, trois tours de suite, puis un examen de 200 tracés par lettre.

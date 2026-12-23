@@ -1,6 +1,7 @@
 """Écrit un texte : le réseau trace chaque caractère, puis on les pose le long des lignes."""
 import numpy as np
 
+from ecriture.liaisons import lier
 from ecriture.signes import ACCENTS, composer, decomposer
 from ecriture.traits import en_traits
 
@@ -30,10 +31,11 @@ class Plume:
         return dessins
 
 
-def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None, suivre=None):
+def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None, suivre=None, lieur=None):
     """Renvoie {traits, lignes, ignores} ; un trait = [[x, y], ...], y vers le bas, unité = hauteur d'un « x ».
 
     `ecrites` : les caractères tracés, dans l'ordre. Avec `suivre` (le numéro de l'un d'eux), `suivi` détaille son tracé.
+    `lieur` : le réseau qui attache les lettres (`liaisons.py`) ; des lettres liées forment un seul bloc.
     """
     texte = texte.translate(REMPLACEMENTS)
     signes = set(stylo.alphabet if lettres is None else lettres)
@@ -44,12 +46,16 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
     dessins = iter(stylo.tracer(ecrites, style, soin, graine, controle=True, suivre=suivre))
     suivi = [{k: np.round(v, 3).tolist() if isinstance(v, (np.ndarray, np.floating)) else v for k, v in e.items()}
              for e in stylo.suivi]
-    traits, x, ligne = [], 0.0, 0
+    traits, x, ligne, numero = [], 0.0, 0, 0
     for n, mots in enumerate(lignes_mots):
         if n:
             x, ligne = 0.0, ligne + 1
         for mot in filter(None, mots):
             lettres = [composer(signe, [en_traits(*next(dessins)) for _ in signe]) for signe in map(decomposer, mot)]
+            if lieur:
+                numero += 1
+                lettres = lier(lieur, list(zip((decomposer(c)[0] for c in mot), lettres)), soin,
+                               None if graine is None else [graine, numero])
             gauches = [np.vstack(l)[:, 0].min() for l in lettres]
             tailles = [np.vstack(l)[:, 0].max() - g + ENTRE for l, g in zip(lettres, gauches)]
             if x and x + sum(tailles) > largeur:
