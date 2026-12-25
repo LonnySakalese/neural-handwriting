@@ -323,3 +323,19 @@ def test_pour_cent():
     rond, barre = [np.array([[0., 1], [.2, 1.2]])], [np.array([[1., 1.5], [0, 0]])]
     haut, milieu, bas = composer("°/°", [rond, barre, rond])
     assert milieu is barre[0] and haut[:, 0].mean() < .5 < bas[:, 0].mean() and haut[:, 1].mean() > bas[:, 1].mean()
+
+
+def test_direct_ecrit_l_entrainement_pour_la_page(tmp_path):
+    import json
+    from ecriture.direct import Direct, Muet
+    d = Direct(1, "ab", "ab", 40, 150, 32, "python -m ecriture.groupes 1", fichier=tmp_path / "direct.json")
+    d.nouveau_tour(1, "rapide", 0.002, {"a": 0.5, "b": 0.5})
+    d.lot(10, 1.5)
+    d.fin_tour(1, 1.2, {"a": 0.5, "b": 1.0}, {}, Stylo("ab"))
+    e = json.loads((tmp_path / "direct.json").read_text("utf-8"))
+    assert (e["etat"], e["tour"], e["lot"]) == ("apprentissage", 1, 10)
+    assert e["historique"][0]["seul"] == {"a": 0.5, "b": 1.0} and set(e["traces"]) == {"a", "b"}
+    d.finir("valide", "fini")
+    d._sortie()  # déjà fini : l'état reste
+    assert json.loads((tmp_path / "direct.json").read_text("utf-8"))["etat"] == "valide"
+    assert Muet().fin_tour(1, 2, 3) is None

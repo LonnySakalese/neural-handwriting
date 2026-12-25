@@ -6,16 +6,22 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 
+from ecriture.direct import FICHIER as FICHIER_DIRECT
 from ecriture.ecrire import Plume, ecrire
 from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE, SOIN
 from ecriture.reseau import Stylo
 from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
 
 PORT = 8766
-PAGE = Path(__file__).with_name("page.html")
+SITE = Path(__file__).with_name("site")
+FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text/html"), "/notes": ("notes.html", "text/html"),
+            "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
+            "/entrainement": ("entrainement.html", "text/html"),
+            "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         3: ["glace", "jolis", "cageots"],
         4: ["wagon", "vitamine", "maman"],
@@ -32,10 +38,19 @@ def dernier_groupe():
     if not numeros:
         return None
     minuscules = [n for n in numeros if n < MAJUSCULES]
-    plume = Plume([(Stylo.charger(DOSSIER / f"groupe_{n}.npz"),
-                    json.loads((DOSSIER / f"groupe_{n}.json").read_text("utf-8"))["lettres"])
-                   for n in ([max(minuscules)] if minuscules else []) + [n for n in numeros if n >= MAJUSCULES]])
-    return max(numeros), plume, plume.alphabet
+    garder = ([max(minuscules)] if minuscules else []) + [n for n in numeros if n >= MAJUSCULES]
+    fiches = {n: json.loads((DOSSIER / f"groupe_{n}.json").read_text("utf-8")) for n in garder}
+    plume = Plume([(Stylo.charger(DOSSIER / f"groupe_{n}.npz"), fiches[n]["lettres"]) for n in garder])
+    return max(numeros), plume, plume.alphabet, notes_examen(fiches.values())
+
+
+def notes_examen(fiches):
+    """Notes de l'examen de chaque caractère : réseau seul, et avec contrôleur."""
+    notes = {"seul": {}, "controle": {}}
+    for f in fiches:
+        notes["seul"].update(f.get("seul", {}))
+        notes["controle"].update(f.get("examen", {}))
+    return notes
 
 
 def lire_demande(d):
@@ -45,11 +60,12 @@ def lire_demande(d):
         raise ValueError("réglage")
     suivre = d.get("suivre")
     return {"texte": str(d.get("texte", ""))[:600], "style": PERSONNE, "soin": soin, "largeur": largeur,
-            "graine": abs(int(d.get("graine", 0))), "suivre": None if suivre is None else abs(int(suivre))}
+            "graine": abs(int(d.get("graine", 0))), "suivre": None if suivre is None else abs(int(suivre)),
+            "controle": d.get("controle", True) is not False}
 
 
 class Serveur(BaseHTTPRequestHandler):
-    groupe, stylo, lettres = 0, None, ""
+    groupe, stylo, lettres, notes, parametres = 0, None, "", {"seul": {}, "controle": {}}, 0
     verrou = threading.Lock()  # le réseau garde le suivi du dernier tracé : une demande à la fois
 
     def _repondre(self, code, corps, genre="application/json"):
@@ -71,13 +87,23 @@ class Serveur(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._autorise():
             return self._repondre(403, {"erreur": "interdit"})
-        if self.path == "/":
-            return self._repondre(200, PAGE.read_bytes(), "text/html")
-        if self.path == "/infos":
+        chemin = urlsplit(self.path).path
+        if chemin in FICHIERS:
+            nom, genre = FICHIERS[chemin]
+            return self._repondre(200, (SITE / nom).read_bytes(), genre)
+        if chemin == "/bilan":
+            bilan = DOSSIER / "bilan.json"
+            if not bilan.exists():
+                return self._repondre(404, {"erreur": "pas de bilan : python -m ecriture.bilan"})
+            return self._repondre(200, bilan.read_bytes())
+        if chemin == "/direct":
+            return self._repondre(200, FICHIER_DIRECT.read_bytes() if FICHIER_DIRECT.exists() else b'{"etat":"aucun"}')
+        if chemin == "/infos":
             simples = "".join(c for c in self.lettres + "%" if c not in ACCENTS and set(decomposer(c)) <= set(self.lettres))
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
             return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees,
-                                        "mots": (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, [])})
+                                        "mots": (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
+                                        "notes": self.notes, "parametres": self.parametres})
         self._repondre(404, {"erreur": "introuvable"})
 
     def do_POST(self):
@@ -104,7 +130,8 @@ if __name__ == "__main__":
     dernier = dernier_groupe()
     if dernier is None:
         sys.exit("Aucun groupe n'est encore appris : python -m ecriture.groupes 1")
-    Serveur.groupe, Serveur.stylo, Serveur.lettres = dernier
+    Serveur.groupe, Serveur.stylo, Serveur.lettres, Serveur.notes = dernier
+    Serveur.parametres = sum(v.size for s, _ in Serveur.stylo.stylos for v in s.p.values())
     serveur = ThreadingHTTPServer(("127.0.0.1", PORT), Serveur)
     print(f"Page : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)", flush=True)
     if "--sans-navigateur" not in sys.argv:

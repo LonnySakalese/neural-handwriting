@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entraînement · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Entraînement</h1><p class="chapo">Suivi en direct de <code>python -m ecriture.groupes</code>, avec ce qui se passe à chaque instant. Mise à jour toutes les 2 secondes.</p></div>
+
+  <section class="carte panneau" id="rien" hidden>
+    <h2 style="margin-bottom:8px">Aucun entraînement suivi</h2>
+    <p>La page suit tout seul l'entraînement lancé dans un terminal. Par exemple :</p>
+    <table class="donnees" style="max-width:760px">
+      <tr><td><code>python -m ecriture.groupes 7</code></td><td>apprend les majuscules depuis les minuscules</td></tr>
+      <tr><td><code>python -m ecriture.groupes 7 40</code></td><td>reprend le groupe 7 au tour 40, en apprentissage fin</td></tr>
+      <tr><td><code>python -m ecriture.groupes 2 10 f</code></td><td>reprend le groupe 2 au tour 10, et travaille d'abord le f seul</td></tr>
+    </table>
+    <p class="aide" style="margin-top:10px">Un entraînement ne remplace un réseau validé que s'il passe l'examen. Les essais de chaque tour vont dans <code>modeles/essais/</code>.</p>
+  </section>
+
+  <div id="suivi" hidden>
+    <section class="carte statut">
+      <span class="etat"><span class="pastille" id="pastille"></span><span id="etat"></span></span>
+      <dl id="infos"></dl>
+    </section>
+
+    <div class="tableau">
+      <section class="carte panneau s5">
+        <div class="titre-panneau"><h2>En ce moment</h2><span class="aide num" id="lotinfo"></span></div>
+        <div class="progression" title="Avancement du tour"><i id="barre-lot" style="width:0"></i></div>
+        <p id="maintenant" style="margin:10px 0 0"></p>
+        <ol class="etapes-lot" id="etapes">
+          <li data-e="lot"><span><b>Tirer un lot de 32 vrais gestes</b>Les lettres ratées sont tirées plus souvent. Chaque geste est un peu étiré et penché, pour qu'il n'apprenne pas par cœur.</span></li>
+          <li data-e="lot"><span><b>Prédire chaque mouvement</b>Pour chaque point du geste, le réseau dit où il pense que le stylo va ensuite (10 zones) et s'il va lever le stylo.</span></li>
+          <li data-e="lot"><span><b>Mesurer l'erreur</b>À quel point il s'attendait au vrai mouvement. Plus il était surpris, plus l'erreur est grande.</span></li>
+          <li data-e="lot"><span><b>Rétropropagation dans le temps</b>L'erreur remonte du dernier point au premier : chaque poids reçoit sa part de responsabilité.</span></li>
+          <li data-e="lot"><span><b>Corriger les poids (Adam)</b>Chacun des ~158 000 poids bouge un peu dans le bon sens. Une copie lissée garde une version stable pour écrire.</span></li>
+          <li data-e="test seul"><span><b>Test du réseau seul</b>Il trace 100 fois chaque lettre, sans aide. Les deux juges notent : c'est la note neuronale.</span></li>
+          <li data-e="test avec contrôleur"><span><b>Test avec contrôleur</b>Seulement si le réseau seul dépasse 75 % en moyenne. Cette note sert à décider si le groupe est validé.</span></li>
+          <li data-e="examen"><span><b>Examen</b>Après 3 tours de suite au-dessus de 95 % : 200 tracés neufs par lettre, jamais utilisés pour décider.</span></li>
+        </ol>
+      </section>
+
+      <section class="carte panneau s7">
+        <div class="titre-panneau"><h2>Courbes</h2></div>
+        <h3 style="margin-bottom:4px">Réseau seul : note moyenne par tour</h3>
+        <div id="c-seul"></div>
+        <h3 style="margin:12px 0 4px">Erreur moyenne par tour</h3>
+        <div id="c-perte"></div>
+        <p class="aide" style="margin:8px 0 0">L'erreur doit descendre : le réseau est de moins en moins surpris par les vrais gestes. La note seul doit monter vers la ligne verte (95 %).</p>
+      </section>
+
+      <section class="carte panneau s12">
+        <div class="titre-panneau"><h2>Chaque lettre, tour après tour</h2><p class="degrade"><span>0 %</span><i aria-hidden="true"></i><span>100 %</span></p></div>
+        <div class="chaleur" id="chaleur"></div>
+        <p class="aide" style="margin:8px 0 0">Note du réseau seul (100 tracés par lettre). Une ligne qui reste rouge : la lettre bloque. Une case qui redevient rouge : il a oublié en apprenant une autre lettre.</p>
+      </section>
+
+      <section class="carte panneau s7">
+        <div class="titre-panneau"><h2>Ce qu'il écrit maintenant</h2><span class="aide" id="traces-tour"></span></div>
+        <div class="traces" id="traces"></div>
+        <p class="aide" style="margin:8px 0 0">Un tracé par lettre, sans contrôleur, avec les poids de la fin du dernier tour. La couleur est la note du tour.</p>
+      </section>
+
+      <section class="carte panneau s5">
+        <div class="titre-panneau"><h2>Qui revient le plus souvent</h2></div>
+        <div class="besoins" id="besoins"></div>
+        <p class="aide" style="margin:8px 0 0">Part de chaque lettre dans les lots de ce tour. Après chaque test, une lettre ratée revient plus souvent : c'est la correction ciblée.</p>
+      </section>
+
+      <section class="carte panneau s6">
+        <div class="titre-panneau"><h2>Journal</h2></div>
+        <ol class="journal-direct" id="journal-direct" reversed></ol>
+      </section>
+
+      <section class="carte panneau s6">
+        <div class="titre-panneau"><h2>Pour valider le groupe</h2></div>
+        <ul class="regles" id="regles"></ul>
+        <div id="examen" style="margin-top:12px"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="/commun.js"></script>
+<script>
+const moyenne = l => l.length ? l.reduce((s, x) => s + x, 0) / l.length : 0;
+const duree = s => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')}` : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`;
+const PHASES = { rapide: 'apprentissage rapide', fin: 'apprentissage fin', 'lettres seules': 'lettres bloquées seules' };
+let vuTour = -1, vuEtat = '';
+
+function maintenant(e) {
+  const pas = e.pas ? ` Pas d'apprentissage : <span class="num">${e.pas}</span>${e.phase === 'rapide' ? ' (grandes corrections)' : e.phase === 'fin' ? ' (retouches fines)' : ''}.` : '';
+  return {
+    preparation: 'Il charge les vrais gestes et entraîne les deux juges qui noteront les tracés. Ça prend quelques minutes, avant le premier tour.',
+    apprentissage: `Tour ${e.tour} : il répète les étapes 1 à 5 sur ${e.lots_par_tour} lots de ${e.lot_taille} gestes.${pas}` + (e.phase === 'lettres seules' ? ' Il travaille d\'abord seules les lettres bloquées, puis les assemblera avec les autres.' : ''),
+    'test seul': `Fin du tour ${e.tour} : il ne corrige plus rien. Il trace chaque lettre 100 fois sans aide, et les juges notent.`,
+    'test avec contrôleur': `Le réseau seul a dépassé 75 % : il refait le test avec le contrôleur, la note qui décide de la validation.`,
+    examen: 'Trois tours de suite au-dessus de 95 % : examen final sur des tracés neufs.',
+    valide: 'Terminé : le groupe est validé et enregistré dans modeles/.',
+    echec: 'Terminé sans validation : une lettre est restée sous 95 %. Les essais de chaque tour sont gardés dans modeles/essais/.',
+    arrete: 'Arrêté avant la fin (Ctrl+C ou erreur). On peut reprendre au dernier tour enregistré.',
+  }[e.etat] || '';
+}
+
+function afficher(e) {
+  const vivant = ETATS_DIRECT[e.etat] && ETATS_DIRECT[e.etat][1] === 'vive';
+  const [nom, classe] = silencieux(e) ? ['Sans nouvelles depuis ' + duree(Date.now() / 1000 - e.maj), 'attente'] : ETATS_DIRECT[e.etat];
+  $('pastille').className = 'pastille ' + classe; $('etat').textContent = nom;
+  const h = e.historique, dernier = h[h.length - 1];
+  $('infos').innerHTML = [['Groupe', e.groupe], ['Caractères', e.lettres.length > 12 ? e.lettres.slice(0, 12) + '…' : e.lettres], ['Tour', `${e.tour} / ${e.tours_max}`],
+    ['Phase', PHASES[e.phase] || '—'], ['Durée', duree(e.duree)], ['Commande', `<code>${e.commande}</code>`]].map(([t, v]) => `<div><dt>${t}</dt><dd>${v}</dd></div>`).join('');
+  const lot = e.etat === 'apprentissage' ? e.lot / e.lots_par_tour : vivant && e.etat !== 'preparation' ? 1 : 0;
+  $('barre-lot').style.width = (lot * 100) + '%';
+  $('lotinfo').textContent = e.etat === 'apprentissage' ? `lot ${e.lot}/${e.lots_par_tour} · erreur du lot ${e.perte_lot === null ? '—' : e.perte_lot.toFixed(3)}` : '';
+  $('maintenant').innerHTML = maintenant(e);
+  const actif = e.etat === 'apprentissage' ? 'lot' : e.etat;
+  document.querySelectorAll('#etapes li').forEach(li => li.classList.toggle('actif', vivant && li.dataset.e === actif));
+
+  $('journal-direct').innerHTML = e.journal.slice().reverse().map(j => `<li><time>${duree(j.t)}</time><span>${j.texte}</span></li>`).join('');
+
+  if (h.length === vuTour && e.etat === vuEtat) return; // le reste ne change qu'à la fin d'un tour
+  vuTour = h.length; vuEtat = e.etat;
+  const lettres = [...e.lettres], debut = h.length ? h[0].tour : 1;
+  $('c-seul').innerHTML = h.length ? courbe(h.map(x => moyenne(Object.values(x.seul))), { min: 0, max: 1, format: pc, cible: .95, debut }) : '<p class="vide">Après le premier tour.</p>';
+  $('c-perte').innerHTML = h.length ? courbe(h.map(x => x.perte), { format: v => v.toFixed(2), couleur: '#b9381f', debut }) : '<p class="vide">Après le premier tour.</p>';
+  $('chaleur').innerHTML = !h.length ? '<p class="vide">Après le premier tour.</p>' :
+    `<table><thead><tr><th></th>${h.map(x => `<th>${x.tour}</th>`).join('')}</tr></thead><tbody>${lettres.map(c => `<tr><th class="l">${c}</th>${h.map(x => {
+      const v = x.seul[c], t = teinte(v ?? 0);
+      return v === undefined ? '<td></td>' : `<td style="background:${t.clair};box-shadow:inset 0 0 0 1px ${t.fort}" title="${c}, tour ${x.tour} : ${pc(v)}">${v >= .995 ? '' : Math.round(v * 100)}</td>`;
+    }).join('')}</tr>`).join('')}</tbody></table>`;
+  $('traces-tour').textContent = dernier ? `fin du tour ${dernier.tour}` : '';
+  $('traces').innerHTML = Object.keys(e.traces).length ? lettres.filter(c => e.traces[c]).map(c => {
+    const v = dernier ? dernier.seul[c] : null, t = teinte(v ?? 0);
+    return `<figure style="--clair:${v === null ? '#fff' : t.clair};--fort:${v === null ? '#e3e2dc' : t.fort}">${miniature(e.traces[c], '#1b3a8a')}<figcaption><b>${c}</b><span>${v === null ? '' : Math.round(v * 100) + ' %'}</span></figcaption></figure>`;
+  }).join('') : '<p class="vide">Après le premier tour.</p>';
+  const besoin = Object.entries(e.besoin).sort((a, b) => b[1] - a[1]), haut = besoin.length ? besoin[0][1] : 1;
+  $('besoins').innerHTML = besoin.length ? besoin.map(([c, v]) => `<div><b>${c}</b><i style="width:${v / haut * 100}%"></i><span>${pc1(v)}</span></div>`).join('') : '<p class="vide">Au premier tour.</p>';
+
+  let suite = 0; for (let i = h.length - 1; i >= 0 && Object.keys(h[i].controle).length && Math.min(...Object.values(h[i].controle)) > .95; i--) suite++;
+  const moySeul = dernier ? moyenne(Object.values(dernier.seul)) : 0;
+  const regle = (ok, texte) => `<li><span class="${ok ? 'ok' : 'non'}">${ok ? '✓' : '○'}</span><span>${texte}</span></li>`;
+  $('regles').innerHTML = regle(moySeul > .75, `Réseau seul au-dessus de 75 % en moyenne, pour lancer le test avec contrôleur <span class="num">(${dernier ? pc1(moySeul) : '—'})</span>`) +
+    regle(suite >= 3, `Chaque lettre au-dessus de 95 % avec contrôleur, 3 tours de suite <span class="num">(${suite}/3)</span>`) +
+    regle(e.tour >= 10, 'Au moins 10 tours (sauf reprise)') +
+    regle(e.etat === 'valide', 'Examen : chaque lettre au-dessus de 95 % sur 200 tracés neufs');
+  $('examen').innerHTML = e.examen ? `<h3 style="margin-bottom:6px">Dernier examen</h3><table class="donnees"><thead><tr><th>Lettre</th><th class="num">Seul</th><th class="num">Contrôleur</th></tr></thead><tbody>${
+    lettres.map(c => `<tr><td>${c}</td><td class="num" style="color:${teinte(e.examen.seul[c]).fort}">${pc1(e.examen.seul[c])}</td><td class="num">${pc1(e.examen.controle[c])}</td></tr>`).join('')}</tbody></table>` : '';
+}
+
+async function suivre() {
+  const e = await direct();
+  const rien = e.etat === 'aucun' || e.etat === 'injoignable';
+  $('rien').hidden = !rien; $('suivi').hidden = rien;
+  if (!rien) afficher(e);
+}
+suivre(); setInterval(suivre, 2000);
+</script>
+</body>
+</html>

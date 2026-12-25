@@ -71,7 +71,8 @@ Sous le texte écrit, la page montre le réseau au travail, point par point : ce
 | `lecteur.py` | Les deux juges |
 | `groupes.py` | L'entraînement par groupes, enregistré dans `modeles/` |
 | `ecrire.py` | La mise en page, et le choix du réseau pour chaque caractère |
-| `serveur.py`, `page.html` | La page et le test |
+| `serveur.py`, `site/` | Le site (accueil, écrire, notes neuronales, dans le réseau, explication) et le test à l'œil |
+| `bilan.py` | Prépare la galerie des tracés du réseau seul pour la page des notes (`python -m ecriture.bilan`) |
 
 Tests : `python -m pytest tests/test_ecriture.py`
 

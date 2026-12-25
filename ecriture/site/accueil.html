@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tableau de bord · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Tableau de bord</h1><p class="chapo">Où en est le réseau, sans aide du contrôleur.</p></div>
+
+  <div class="tableau">
+    <section class="carte panneau s7">
+      <div class="titre-panneau"><h2>Notes neuronales</h2><a href="/notes">Détail →</a></div>
+      <div class="kpi">
+        <div><b class="grand-chiffre" id="k-moy">…</b><span>moyenne, réseau seul</span></div>
+        <div><b class="grand-chiffre" id="k-ok" style="color:var(--vert)">…</b><span>à 95 % ou plus</span></div>
+        <div><b class="grand-chiffre" id="k-ko" style="color:var(--rouge)">…</b><span>sous 95 %</span></div>
+        <div><b class="grand-chiffre" id="k-ctrl">…</b><span>moyenne avec contrôleur</span></div>
+      </div>
+      <div class="bande" id="bande"></div>
+      <div class="boutons" style="justify-content:space-between;margin-top:10px">
+        <p class="aide" id="faibles" style="margin:0"></p>
+        <p class="degrade"><span>0 %</span><i aria-hidden="true"></i><span>100 %</span></p>
+      </div>
+    </section>
+
+    <section class="carte panneau s5">
+      <div class="titre-panneau"><h2>Entraînement</h2><a href="/entrainement">Suivre en direct →</a></div>
+      <div id="entr"><p class="vide">Chargement…</p></div>
+    </section>
+
+    <section class="carte panneau s7">
+      <div class="titre-panneau"><h2>Essai rapide</h2><a href="/ecrire">Atelier complet →</a></div>
+      <form id="essai" class="boutons" style="flex-wrap:nowrap">
+        <label class="cache" for="mot">Texte</label>
+        <input id="mot" type="text" maxlength="80" value="Hax 8">
+        <label class="inter"><input id="controle" type="checkbox"><span>Contrôleur</span></label>
+        <button class="bouton plein">Écrire</button>
+      </form>
+      <div class="feuille" style="margin-top:10px"><canvas id="c" role="img" aria-label="Texte écrit par le réseau"></canvas><span class="legende-feuille" id="mode"></span></div>
+    </section>
+
+    <section class="carte panneau s5">
+      <div class="titre-panneau"><h2>Les quatre réseaux</h2></div>
+      <table class="donnees">
+        <thead><tr><th>Réseau</th><th class="num">Caract.</th><th class="num">Seul</th><th class="num">Contrôleur</th><th>Le plus faible</th></tr></thead>
+        <tbody id="reseaux"></tbody>
+      </table>
+      <p class="aide" style="margin:10px 0 0">Chaque réseau : LSTM de 160 neurones, mélange de 10 gaussiennes, environ 158 000 paramètres.</p>
+    </section>
+  </div>
+</main>
+<script src="/commun.js"></script>
+<script>
+const feuille = new Feuille($('c'), { lignesMin: 2 });
+async function essai() {
+  const t = $('mot').value.trim(); if (!t) return;
+  $('mode').textContent = $('controle').checked ? 'réseau + contrôleur' : 'réseau seul';
+  try {
+    const r = await envoyer({ texte: t, soin: .8, controle: $('controle').checked, largeur: feuille.largeur, graine: hasard() });
+    if (r.ok) feuille.afficher(await r.json());
+  } catch { $('mode').textContent = 'serveur injoignable'; }
+}
+$('essai').onsubmit = e => { e.preventDefault(); essai(); };
+$('controle').onchange = essai;
+feuille.preparer(); feuille.dessiner(); essai();
+
+const moyenne = l => l.reduce((s, x) => s + x, 0) / l.length;
+infos().then(d => {
+  const seul = Object.entries(d.notes.seul);
+  if (!seul.length) return;
+  $('k-moy').textContent = pc1(moyenne(seul.map(([, v]) => v)));
+  $('k-ok').textContent = seul.filter(([, v]) => v >= .95).length;
+  $('k-ko').textContent = seul.filter(([, v]) => v < .95).length;
+  $('k-ctrl').textContent = pc1(moyenne(Object.values(d.notes.controle)));
+  const faibles = seul.filter(([, v]) => v < .8).sort((a, b) => a[1] - b[1]);
+  $('faibles').innerHTML = faibles.length ? 'Sous 80 % : ' + faibles.map(([c, v]) => `<a href="/notes#${encodeURIComponent(c)}">${c}</a> <span class="num">${Math.round(v * 100)}</span>`).join(' · ') : 'Rien sous 80 %.';
+  seul.sort((a, b) => famille(a[0]) - famille(b[0]) || (famille(a[0]) < 3 ? a[0].localeCompare(b[0]) : 0));
+  $('bande').innerHTML = seul.map(([c, v]) => { const t = teinte(v);
+    return `<a href="/notes#${encodeURIComponent(c)}" style="--clair:${t.clair};--fort:${t.fort}" title="${c} : note neuronale ${pc1(v)}" aria-label="${c} : ${pc1(v)}">${c.replace(/[&<"]/g, x => ({ '&': '&amp;', '<': '&lt;', '"': '&quot;' })[x])}</a>`; }).join('');
+  $('reseaux').innerHTML = FAMILLES.map(([nom], k) => {
+    const l = seul.filter(([c]) => famille(c) === k); if (!l.length) return '';
+    const pire = l.reduce((a, x) => x[1] < a[1] ? x : a);
+    return `<tr><td>${nom}</td><td class="num">${l.length}</td><td class="num" style="color:${teinte(moyenne(l.map(([, v]) => v))).fort}">${pc1(moyenne(l.map(([, v]) => v)))}</td>
+      <td class="num">${pc1(moyenne(l.map(([c]) => d.notes.controle[c])))}</td><td><a href="/notes#${encodeURIComponent(pire[0])}">${pire[0]}</a> <span class="num" style="color:${teinte(pire[1]).fort}">${pc(pire[1])}</span></td></tr>`;
+  }).join('');
+});
+
+async function entrainement() {
+  const e = await direct();
+  if (e.etat === 'aucun' || e.etat === 'injoignable') {
+    $('entr').innerHTML = `<p>Aucun entraînement suivi pour l'instant.</p><p class="aide">Lance-en un dans un terminal, la page le suivra tout seul :</p><p><code>python -m ecriture.groupes 7 40</code></p>`;
+    return;
+  }
+  const [nom, classe] = silencieux(e) ? ['Sans nouvelles', 'attente'] : ETATS_DIRECT[e.etat] || [e.etat, ''];
+  const h = e.historique, dernier = h[h.length - 1];
+  const moy = dernier ? moyenne(Object.values(dernier.seul)) : null;
+  $('entr').innerHTML = `<p style="font-size:15px"><span class="pastille ${classe}"></span><b>${nom}</b> · groupe ${e.groupe} <span class="aide">(${e.lettres.length} caractères)</span></p>
+    <div class="kpi" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div><b class="grand-chiffre">${e.tour}<small class="aide">/${e.tours_max}</small></b><span>tour</span></div>
+    <div><b class="grand-chiffre">${dernier ? dernier.perte.toFixed(3) : '—'}</b><span>erreur</span></div>
+    <div><b class="grand-chiffre" style="color:${moy === null ? 'inherit' : teinte(moy).fort}">${moy === null ? '—' : pc1(moy)}</b><span>réseau seul</span></div></div>
+    ${h.length > 1 ? courbe(h.map(x => moyenne(Object.values(x.seul))), { min: 0, max: 1, hauteur: 70, format: pc }) : ''}
+    <p class="aide" style="margin:8px 0 0">${e.journal.length ? e.journal[e.journal.length - 1].texte : ''}</p>`;
+}
+entrainement(); setInterval(entrainement, 5000);
+</script>
+</body>
+</html>

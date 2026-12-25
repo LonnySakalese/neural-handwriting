@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes neuronales · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Notes neuronales</h1><p class="chapo">Réseau seul, sans contrôleur : 200 tracés par caractère, notés par deux juges. Objectif : tout au vert.</p></div>
+
+  <div class="resume">
+    <div class="carte"><b id="r-moy">…</b><span>note neuronale moyenne</span></div>
+    <div class="carte"><b id="r-ok" style="color:var(--vert)">…</b><span>caractères à 95 % ou plus</span></div>
+    <div class="carte"><b id="r-ko" style="color:var(--rouge)">…</b><span>caractères sous 95 %</span></div>
+    <div class="carte"><b id="r-pire">…</b><span id="r-pire-l">le plus difficile</span></div>
+  </div>
+
+  <div class="outils">
+    <div class="puces" id="filtres" role="group" aria-label="Montrer">
+      <button type="button" class="puce" aria-pressed="true" data-f="-1">Tous</button>
+      <button type="button" class="puce" aria-pressed="false" data-f="0">Minuscules</button>
+      <button type="button" class="puce" aria-pressed="false" data-f="1">Majuscules</button>
+      <button type="button" class="puce" aria-pressed="false" data-f="2">Chiffres</button>
+      <button type="button" class="puce" aria-pressed="false" data-f="3">Ponctuation</button>
+    </div>
+    <div class="boutons">
+      <label class="inter"><input id="tri" type="checkbox"><span>Du plus faible au plus fort</span></label>
+      <p class="degrade" style="margin:0"><span>0 %</span><i aria-hidden="true"></i><span>100 %</span></p>
+    </div>
+  </div>
+
+  <div class="notes-mise">
+    <div id="familles"></div>
+    <aside class="carte detail" id="detail" aria-live="polite">
+      <p class="vide">Choisis un caractère pour voir ses tracés et pourquoi il rate.</p>
+    </aside>
+  </div>
+</main>
+<script src="/commun.js"></script>
+<script>
+let notes = null, rapport = null, choisi = null, filtre = -1;
+const echapper = c => c.replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
+
+function cases() {
+  const seul = Object.entries(notes.seul).filter(([c]) => filtre < 0 || famille(c) === filtre);
+  const parNote = $('tri').checked;
+  const groupes = parNote ? [['Du plus faible au plus fort', seul.sort((a, b) => a[1] - b[1])]] :
+    FAMILLES.map(([nom], k) => [nom, seul.filter(([c]) => famille(c) === k).sort((a, b) => k < 3 ? a[0].localeCompare(b[0]) : 0)]).filter(([, l]) => l.length);
+  $('familles').innerHTML = groupes.map(([nom, l]) => `<section class="famille"><h3>${nom}</h3><div class="cases" role="group" aria-label="${nom}">${l.map(([c, v]) => {
+    const t = teinte(v);
+    return `<button type="button" class="case" data-c="${echapper(c)}" aria-pressed="${c === choisi}" style="--clair:${t.clair};--fort:${t.fort};--v:${v * 100}%"
+      aria-label="${echapper(c)} : note neuronale ${pc1(v)}" title="${echapper(c)} : note neuronale ${pc1(v)}"><b>${echapper(c)}</b><small>${Math.round(v * 100)} %</small></button>`;
+  }).join('')}</div></section>`).join('');
+}
+
+function detail(c) {
+  choisi = c;
+  document.querySelectorAll('.case').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c));
+  history.replaceState(null, '', '#' + encodeURIComponent(c));
+  const v = notes.seul[c], avec = notes.controle[c], t = teinte(v), b = rapport && rapport.caracteres[c];
+  const ligne = (nom, x, couleur) => `<div class="ligne-note"><span>${nom}</span><div><i style="width:${x * 100}%;background:${couleur}"></i></div><span>${pc1(x)}</span></div>`;
+  const statut = v >= .95 ? 'Il l\'écrit seul : objectif atteint.' : v >= .8 ? 'Presque : quelques ratés à corriger.' : 'Il a encore besoin du contrôleur.';
+  let html = `<div class="grand" style="--clair:${t.clair};--fort:${t.fort}"><b>${echapper(c)}</b><div><h2>${pc1(v)}</h2><p style="margin:0;color:var(--gris)">${statut}</p></div></div>
+    <div class="comparaison">${ligne('Réseau seul', v, t.fort)}${avec === undefined ? '' : ligne('Avec contrôleur', avec, 'var(--encre)')}</div>`;
+  if (b) {
+    const rates = b.causes.reduce((s, [, n]) => s + n, 0);
+    html += rates ? `<h3>Pourquoi il rate <span style="color:var(--gris);font-family:var(--corps);font-size:14px;font-weight:400">(${rates} sur ${rapport.fois} tracés)</span></h3>
+      <ul class="causes">${b.causes.map(([cause, n]) => `<li><span>${echapper(cause)}</span><b>${n}</b></li>`).join('')}</ul>` :
+      `<p style="color:var(--vert);font-weight:600">Aucun raté sur ${rapport.fois} tracés.</p>`;
+    html += `<h3 style="margin-bottom:8px">Ses tracés, sans aide</h3><div class="galerie">${b.trace.slice(0, 16).map(f =>
+      `<figure class="${f.juste ? 'bon' : 'rate'}" title="${f.juste ? 'Réussi' : 'Lu comme : ' + echapper(f.lu === '¤' ? 'rien de connu' : f.lu)}"><div class="boite">${miniature(f.traits, f.juste ? '#2c7a4b' : '#b9381f')}</div><figcaption>${f.juste ? 'réussi' : echapper(f.cause)}</figcaption></figure>`).join('')}</div>
+      <p style="color:var(--gris);font-size:13px;margin-top:8px">En rouge, les ratés ; en vert, les réussis. Le point de départ de chaque trait est là où le stylo se pose.</p>`;
+  } else html += '<p class="vide">Le détail des tracés n\'est pas encore calculé : lance <code>python -m ecriture.bilan</code>.</p>';
+  const q = s => new URLSearchParams({ texte: s, controle: 0 });
+  html += `<div class="boutons" style="margin-top:18px"><a class="bouton plein petit" href="/ecrire?${q(Array(8).fill(c).join(' '))}">Le voir écrire seul</a>
+    <a class="bouton petit" href="/reseau?${q(c)}">Regarder dans le réseau</a></div>`;
+  $('detail').innerHTML = html;
+}
+
+$('familles').onclick = e => { const b = e.target.closest('.case'); if (b) { detail(b.dataset.c); if (innerWidth < 1000) $('detail').scrollIntoView({ behavior: 'smooth' }); } };
+$('filtres').onclick = e => {
+  const b = e.target.closest('.puce'); if (!b) return;
+  filtre = +b.dataset.f; [...$('filtres').children].forEach(x => x.setAttribute('aria-pressed', x === b)); cases();
+};
+$('tri').onchange = cases;
+
+Promise.all([infos(), bilan()]).then(([d, b]) => {
+  notes = d.notes; rapport = b;
+  const seul = Object.entries(notes.seul), v = seul.map(([, x]) => x), pire = seul.reduce((a, x) => x[1] < a[1] ? x : a);
+  $('r-moy').textContent = pc1(v.reduce((s, x) => s + x, 0) / v.length);
+  $('r-ok').textContent = v.filter(x => x >= .95).length;
+  $('r-ko').textContent = v.filter(x => x < .95).length;
+  $('r-pire').textContent = `${pire[0]} · ${pc(pire[1])}`; $('r-pire').style.color = teinte(pire[1]).fort;
+  cases();
+  const voulu = decodeURIComponent(location.hash.slice(1));
+  detail(voulu in notes.seul ? voulu : pire[0]);
+});
+</script>
+</body>
+</html>

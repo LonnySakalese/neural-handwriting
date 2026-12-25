@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écrire · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Écrire</h1><p class="chapo">Chaque caractère est tracé par le réseau, un mouvement à la fois. Coupe le contrôleur pour voir le réseau seul.</p></div>
+
+  <div class="atelier">
+    <div>
+      <form id="f">
+        <label class="cache" for="texte">Texte à écrire</label>
+        <textarea id="texte" rows="2" maxlength="600" placeholder="Écris quelque chose…"></textarea>
+        <div class="boutons" style="margin-top:12px">
+          <button class="bouton plein">Écrire</button>
+          <button type="button" class="bouton" id="fin">Tout afficher</button>
+          <button type="button" class="bouton" id="svg">Enregistrer en SVG</button>
+          <a class="bouton" id="dedans" href="/reseau">Voir dans le réseau →</a>
+        </div>
+      </form>
+      <div class="message" id="message" role="status"></div>
+      <div class="feuille"><canvas id="c" role="img" aria-label="Texte écrit par le réseau"></canvas><span class="legende-feuille" id="mode"></span></div>
+    </div>
+
+    <aside class="carte panneau" aria-label="Réglages">
+      <h3 class="aide" style="text-transform:uppercase;letter-spacing:.08em">Réglages</h3>
+      <label class="inter"><input id="controle" type="checkbox" checked><span>Contrôleur<small id="aide-controle"></small></span></label>
+      <label class="reglage">Soin <output id="vsoin"></output><input id="soin" type="range" min="0" max="100" value="80"></label>
+      <div>
+        <h3 class="aide" style="text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Idées</h3>
+        <div class="puces" id="idees"></div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="carte test" id="test" hidden>
+    <h2>Le test à l'œil</h2>
+    <p style="color:var(--gris);margin-top:6px">Chaque mot est écrit 10 fois. Note chaque essai : le groupe est validé au-dessus de 95 %.</p>
+    <div class="puces" id="mots"></div>
+    <div class="boutons" style="margin-top:14px">
+      <button type="button" class="bouton" id="bien">✓ Bien écrit</button>
+      <button type="button" class="bouton" id="rate">✗ Raté</button>
+      <button type="button" class="bouton petit" id="zero">Recommencer le test</button>
+    </div>
+    <div class="jauge" aria-hidden="true"><i id="jauge" style="width:0"></i></div>
+    <div class="resultat" id="bilan" role="status"></div>
+  </section>
+</main>
+<script src="/commun.js"></script>
+<script>
+const feuille = new Feuille($('c'));
+const IDEES = ['Bonjour tout le monde', 'Le chat dort au soleil.', 'Rendez-vous à 14h30 ?', 'PORTEZ CE VIEUX WHISKY', 'Où est Noël ? Là, ça gèle !', 'Il fait 21° à Nice.'];
+let demande = 0, minuterie = 0, infosTest = null, notes = {}, mot = null;
+
+function libelles() {
+  $('vsoin').textContent = $('soin').value + ' %';
+  $('aide-controle').textContent = $('controle').checked ? 'Il repose le stylo et fait recommencer les ratés' : 'Coupé : le réseau écrit seul, sans aide';
+  $('mode').textContent = $('controle').checked ? 'Réseau + contrôleur' : 'Réseau seul';
+  const q = new URLSearchParams({ texte: $('texte').value, controle: $('controle').checked ? 1 : 0 });
+  $('dedans').href = '/reseau?' + q;
+}
+async function ecrire(anime = true) {
+  const n = ++demande;
+  if (!$('texte').value.trim()) { $('message').textContent = 'Tape un texte à écrire.'; return; }
+  try {
+    const r = await envoyer({ texte: $('texte').value, soin: $('soin').value / 100, controle: $('controle').checked, largeur: feuille.largeur, graine: hasard() });
+    const d = await r.json();
+    if (n !== demande) return; // une demande plus récente est partie
+    if (!r.ok) throw new Error(d.erreur);
+    $('message').textContent = d.ignores.length ? 'Pas encore appris : ' + d.ignores.join(' ') : '';
+    feuille.afficher(d, anime);
+  } catch (e) { if (n === demande) $('message').textContent = e instanceof TypeError ? 'Le serveur ne répond pas. Relance Ecrire.bat.' : 'Erreur : ' + e.message; }
+}
+const bientot = () => { libelles(); clearTimeout(minuterie); minuterie = setTimeout(() => ecrire(false), 150); };
+$('f').onsubmit = e => { e.preventDefault(); ecrire(); };
+$('texte').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ecrire(); } };
+$('texte').oninput = libelles;
+$('soin').oninput = bientot; $('controle').onchange = bientot;
+$('fin').onclick = () => feuille.toutAfficher();
+$('svg').onclick = () => feuille.svg();
+let largeur = innerWidth;
+onresize = () => { if (innerWidth !== largeur && feuille.page) { largeur = innerWidth; ecrire(false); } };
+$('idees').innerHTML = IDEES.map(t => `<button type="button" class="puce">${t}</button>`).join('');
+$('idees').onclick = e => { if (e.target.matches('.puce')) { $('texte').value = e.target.textContent; libelles(); ecrire(); } };
+
+/* ---------- Le test à l'œil ---------- */
+const ESSAIS = 10;
+function montrerTest() {
+  $('mots').innerHTML = '';
+  for (const m of infosTest.mots) {
+    const b = document.createElement('button'), n = notes[m];
+    b.type = 'button'; b.className = 'puce'; b.textContent = `${m} · ${n.bien + n.rate}/${ESSAIS}`; b.setAttribute('aria-pressed', m === mot);
+    b.onclick = () => choisir(m); $('mots').append(b);
+  }
+  const fait = Object.values(notes).reduce((s, n) => s + n.bien + n.rate, 0), bien = Object.values(notes).reduce((s, n) => s + n.bien, 0);
+  const total = infosTest.mots.length * ESSAIS;
+  $('jauge').style.width = (100 * fait / total) + '%';
+  $('bien').disabled = $('rate').disabled = notes[mot].bien + notes[mot].rate >= ESSAIS;
+  $('bilan').textContent = fait < total ? `${bien} bien écrits sur ${fait}` :
+    `${bien} bien écrits sur ${total}, soit ${Math.round(100 * bien / total)} % : ${bien / total > .95 ? 'groupe validé' : 'il faut plus de 95 %'}. ` +
+    infosTest.mots.map(m => `${m} ${notes[m].bien}/${ESSAIS}`).join(', ');
+}
+function choisir(m) { mot = m; $('texte').value = m; libelles(); montrerTest(); ecrire(); }
+function noter(quoi) {
+  if ($('texte').value !== mot) return choisir(mot); // on ne note que le mot du test
+  notes[mot][quoi]++;
+  localStorage.setItem('notes' + infosTest.groupe, JSON.stringify(notes));
+  choisir(notes[mot].bien + notes[mot].rate < ESSAIS ? mot : infosTest.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || mot);
+}
+$('bien').onclick = () => noter('bien'); $('rate').onclick = () => noter('rate');
+const lues = g => JSON.parse(localStorage.getItem('notes' + g) || '{}'); // les minuscules déjà notées restent notées
+const vide = () => Object.fromEntries(infosTest.mots.map(m => [m, { bien: 0, rate: 0 }]));
+$('zero').onclick = () => { notes = vide(); localStorage.removeItem('notes' + infosTest.groupe); if (infosTest.groupe === 7) localStorage.removeItem('notes6'); choisir(infosTest.mots[0]); };
+
+const params = new URLSearchParams(location.search);
+if (params.get('controle') === '0') $('controle').checked = false;
+$('texte').value = params.get('texte') || 'Bonjour, je suis un réseau de neurones.';
+libelles(); feuille.preparer(); feuille.dessiner(); ecrire();
+infos().then(d => {
+  if (!d.mots.length) return;
+  infosTest = d; $('test').hidden = false;
+  notes = { ...vide(), ...(d.groupe === 7 ? lues(6) : {}), ...lues(d.groupe) };
+  mot = d.mots.find(m => notes[m].bien + notes[m].rate < ESSAIS) || d.mots[0];
+  montrerTest();
+});
+</script>
+</body>
+</html>

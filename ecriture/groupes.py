@@ -20,6 +20,7 @@ from pathlib import Path
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1" if "--departs" in sys.argv else "2")  # avant NumPy : plus de fils ralentit
 import numpy as np
 
+from ecriture.direct import Direct, Muet
 from ecriture.lecteur import AUTRE, JUMELLES, JugeGeste, Lecteur
 from ecriture.plan import ACCROCHE, planifier
 from ecriture.reseau import Stylo, assembler
@@ -102,6 +103,10 @@ def preparer(numero):
 
 def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
     """Renvoie True si le groupe est validé (et enregistré)."""
+    longueur = 3 if numero >= MAJUSCULES and not reprise else 1  # beaucoup de lettres nouvelles d'un coup
+    prevues = GROUPES[numero - 1] if numero >= MAJUSCULES else "".join(GROUPES[:numero])
+    direct = Muet() if prepare else Direct(numero, prevues, GROUPES[numero - 1], TOURS_MAX * longueur, LOTS_PAR_TOUR, LOT,
+                                           "python -m ecriture.groupes " + " ".join(sys.argv[1:]))
     par_lettre, juges = prepare or preparer(numero)
     lettres, nouvelles = "".join(par_lettre), GROUPES[numero - 1]
     essai = f"groupe_{numero}" + (f"_depart_{graine}" if graine else "")
@@ -124,23 +129,32 @@ def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
     adoptees = {c for c in lettres if not any(x[1] == PERSONNE for x in par_lettre[c])}
     besoin = {c: 1.0 if c in nouvelles else 0.4 for c in lettres}
     debut, suite, scores = time.time(), 0, {}
-    longueur = 3 if numero >= MAJUSCULES and not reprise else 1  # beaucoup de lettres nouvelles d'un coup
+    direct.noter(f"Juges prêts. Le réseau part de {avant.name} ; il apprend {lettres}.")
     for tour in range(1, TOURS_MAX * longueur + 1):
         etude = seules if seules and tour <= TOURS_SEULES else lettres
         parts = np.array([besoin[c] for c in etude]) / sum(besoin[c] for c in etude)
         perte = 0
-        for _ in range(LOTS_PAR_TOUR):
+        pas = 0.002 if tour <= TOURS_RAPIDES * longueur and (seules or not reprise) else 0.0007
+        direct.nouveau_tour(tour, "lettres seules" if etude != lettres else "rapide" if pas == 0.002 else "fin", pas,
+                            dict(zip(etude, parts)))
+        for i in range(LOTS_PAR_TOUR):
             choix = r.choice(list(etude), LOT, p=parts)
             lot = [deformer(par_lettre[c][r.integers(len(par_lettre[c]))], r) for c in choix]
             lot = [(x[0], PERSONNE, *x[2:]) if x[0] in adoptees and r.random() < 0.5 else x for x in lot]
-            perte += e.lot(lot, 0.002 if tour <= TOURS_RAPIDES * longueur and (seules or not reprise) else 0.0007) / LOTS_PAR_TOUR
+            perte_lot = e.lot(lot, pas)
+            perte += perte_lot / LOTS_PAR_TOUR
+            direct.lot(i + 1, perte_lot)
+        direct.test("test seul")
         seul = tester(e.lisse, juges, lettres, 100, 1000 + tour)
         pret = np.mean(list(seul.values())) > ASSEZ_BON
+        if pret:
+            direct.test("test avec contrôleur")
         scores = tester(e.lisse, juges, lettres, 100, 1000 + tour, controle=True) if pret else {}
         rates = " ".join(f"{c} {v:.0%}" for c, v in sorted(seul.items(), key=lambda x: x[1]) if v <= SEUIL)
         print(f"         seul : moyenne {np.mean(list(seul.values())):.1%}, sous la barre : {rates or 'aucune'}")
         print(f"tour {tour:2d}{' seules' if etude != lettres else ''}  erreur {perte:6.3f}  " + " ".join(f"{c} {v:.0%}" for c, v in scores.items())
               + f"  {time.time() - debut:.0f} s", flush=True)
+        direct.fin_tour(tour, perte, seul, scores, e.lisse)
         ESSAIS.mkdir(parents=True, exist_ok=True)
         e.lisse.sauver(ESSAIS / f"{essai}_tour_{tour:02d}.npz")
         # Correction : une lettre ratée revient plus souvent au tour suivant.
@@ -148,10 +162,13 @@ def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
         suite = suite + 1 if pret and min(scores.values()) > SEUIL else 0
         if suite >= 3 and (tour >= 10 or reprise):
             # Nouveaux tracés, jamais utilisés pour décider.
+            direct.test("examen")
+            direct.noter("Trois tours de suite au-dessus de 95 % : examen sur 200 tracés neufs par lettre.")
             seul = tester(e.lisse, juges, lettres, 200, 7 + graine)
             print("Examen, réseau seul :", " ".join(f"{c} {v:.1%}" for c, v in seul.items()), flush=True)
             examen = tester(e.lisse, juges, lettres, 200, 7 + graine, controle=True)
             print("Examen final, avec contrôleur :", " ".join(f"{c} {v:.1%}" for c, v in examen.items()), flush=True)
+            direct.examen(seul, examen)
             if min(examen.values()) > SEUIL:
                 DOSSIER.mkdir(exist_ok=True)
                 if prepare:  # plusieurs départs : le parent choisit et enregistre
@@ -159,9 +176,12 @@ def apprendre(numero, reprise=None, seules="", graine=0, prepare=None):
                 e.lisse.sauver(DOSSIER / f"groupe_{numero}.npz")
                 (DOSSIER / f"groupe_{numero}.json").write_text(json.dumps({"lettres": lettres, "examen": examen, "seul": seul}), "utf-8")
                 print(f"Groupe {numero} validé par les juges.", flush=True)
+                direct.finir("valide", f"Groupe {numero} validé et enregistré.")
                 return True
+            direct.noter("Examen raté : une lettre reste sous 95 %. L'entraînement continue.")
             suite = 0
     print(f"Groupe {numero} non validé : il reste des lettres sous {SEUIL:.0%}.", flush=True)
+    direct.finir("echec", f"Fin des {TOURS_MAX * longueur} tours : groupe non validé.")
     return False
 
 

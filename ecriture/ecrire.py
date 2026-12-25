@@ -30,9 +30,10 @@ class Plume:
         return dessins
 
 
-def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None, suivre=None):
+def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None, suivre=None, controle=True):
     """Renvoie {traits, lignes, ignores} ; un trait = [[x, y], ...], y vers le bas, unité = hauteur d'un « x ».
 
+    controle : False pour voir le réseau seul, sans le contrôleur.
     `ecrites` : les caractères tracés, dans l'ordre. Avec `suivre` (le numéro de l'un d'eux), `suivi` détaille son tracé.
     """
     texte = texte.translate(REMPLACEMENTS)
@@ -41,7 +42,7 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
     ignores = sorted({c for c in texte if c not in connus and not c.isspace()})
     lignes_mots = [["".join(c for c in mot if c in connus) for mot in ligne.split()] for ligne in texte.split("\n")]
     ecrites = "".join(decomposer(c) for mots in lignes_mots for mot in mots for c in mot)  # é : e, puis son accent
-    dessins = iter(stylo.tracer(ecrites, style, soin, graine, controle=True, suivre=suivre))
+    dessins = iter(stylo.tracer(ecrites, style, soin, graine, controle=controle, suivre=suivre))
     suivi = [{k: np.round(v, 3).tolist() if isinstance(v, (np.ndarray, np.floating)) else v for k, v in e.items()}
              for e in stylo.suivi]
     traits, x, ligne = [], 0.0, 0

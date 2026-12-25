@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment ça marche · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Documentation</h1><p class="chapo">Comment marchent le réseau, le contrôleur, les juges et l'entraînement.</p></div>
+
+  <div class="recit">
+    <nav class="sommaire" aria-label="Sommaire">
+      <a href="#donnees">1. Les données</a><a href="#point">2. Un point à la fois</a><a href="#memoire">3. La mémoire</a>
+      <a href="#aller">4. Où aller</a><a href="#apprendre">5. Apprendre</a><a href="#controleur">6. Le contrôleur</a>
+      <a href="#juges">7. Les juges</a><a href="#suite">8. Ce qui reste à faire</a>
+    </nav>
+    <article>
+      <section id="donnees">
+        <span class="numero">1</span><h2>Les données : 60 personnes qui écrivent</h2>
+        <p>Le réseau apprend sur <strong>UJI Pen Characters</strong> : des lettres, chiffres et signes tracés au stylet par 60 personnes. Pour chaque caractère, on a le geste complet : la suite des positions du stylo, et les moments où il se lève.</p>
+        <p>Toutes les écritures sont mises à la même échelle, posées sur la même ligne. Les gestes sont redécoupés en petits pas réguliers : chaque lettre devient une suite de petits mouvements.</p>
+        <div class="encadre"><p>Le réseau ne voit jamais d'image. Il apprend <strong>le mouvement</strong>, pas la forme finale.</p></div>
+      </section>
+
+      <section id="point">
+        <span class="numero">2</span><h2>Un point à la fois</h2>
+        <p>Pour écrire une lettre, le réseau répète une seule question : <em>« où va le stylo maintenant ? »</em>. À chaque pas, il reçoit :</p>
+        <ul>
+          <li>la lettre à écrire et l'écriture à imiter ;</li>
+          <li>son dernier mouvement, et si le stylo est posé ou en l'air ;</li>
+          <li>sa position, et où il en est dans la lettre (encre tracée, traits commencés, sommets et creux passés).</li>
+        </ul>
+        <div class="carte schema">
+          <svg viewBox="0 0 680 196" role="img" aria-label="Schéma : ce qu'il reçoit passe dans la mémoire LSTM, qui décide où aller et quoi faire du stylo">
+            <defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b665d"/></marker></defs>
+            <g font-family="Segoe UI, sans-serif" font-size="14" text-anchor="middle">
+              <rect x="10" y="45" width="150" height="80" rx="12" fill="#e0f2f1" stroke="#0e7490"/><text x="85" y="80" fill="#0e7490" font-weight="700">Il reçoit</text><text x="85" y="102" fill="#1f1d1a" font-size="12">lettre, geste, position</text>
+              <rect x="235" y="35" width="170" height="100" rx="12" fill="#ede9fe" stroke="#7c3aed"/><text x="320" y="78" fill="#7c3aed" font-weight="700">Mémoire LSTM</text><text x="320" y="100" fill="#1f1d1a" font-size="12">160 neurones</text>
+              <rect x="485" y="10" width="185" height="64" rx="12" fill="#dbeafe" stroke="#2563eb"/><text x="577" y="38" fill="#2563eb" font-weight="700">Où aller</text><text x="577" y="58" fill="#1f1d1a" font-size="12">10 zones possibles</text>
+              <rect x="485" y="96" width="185" height="64" rx="12" fill="#fce7f3" stroke="#be185d"/><text x="577" y="124" fill="#be185d" font-weight="700">Le stylo</text><text x="577" y="144" fill="#1f1d1a" font-size="12">continuer, lever, finir</text>
+              <g stroke="#6b665d" stroke-width="2" fill="none" marker-end="url(#fl)"><path d="M160 85H230"/><path d="M405 65L480 45"/><path d="M405 105L480 125"/></g>
+              <path d="M320 135C320 172 85 172 85 131" stroke="#6b665d" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#fl)"/><text x="202" y="190" fill="#6b665d" font-size="12">le mouvement choisi revient en entrée</text>
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <section id="memoire">
+        <span class="numero">3</span><h2>La mémoire : un LSTM</h2>
+        <p>Pour savoir où aller, il faut se souvenir de ce qu'on vient de faire : un <strong>LSTM</strong> est un réseau avec une mémoire. À chaque pas, trois « portes » décident ce qu'il oublie, ce qu'il retient de nouveau, et ce qu'il utilise pour décider.</p>
+        <p>Tout est écrit à la main en NumPy : les calculs vers l'avant, et la <strong>rétropropagation dans le temps</strong>, qui remonte les erreurs pas à pas jusqu'au début de la lettre.</p>
+      </section>
+
+      <section id="aller">
+        <span class="numero">4</span><h2>Où aller : 10 zones et un tirage au sort</h2>
+        <p>Le réseau ne donne pas une seule direction : il propose <strong>10 zones</strong> (des gaussiennes), chacune avec sa chance. On en tire une au sort, puis un point dans cette zone. C'est ce qui rend l'écriture vivante : deux « a » ne sont jamais identiques.</p>
+        <p>En même temps, trois sorties décident de la suite : <strong>continuer le trait, lever le stylo, ou finir</strong> la lettre.</p>
+        <p>Le réglage <strong>Soin</strong> resserre le tirage : à 100 %, il prend presque toujours la zone la plus sûre ; à 0 %, il se laisse aller.</p>
+      </section>
+
+      <section id="apprendre">
+        <span class="numero">5</span><h2>Apprendre, groupe par groupe</h2>
+        <p>Pour chaque vrai geste, on mesure à quel point le réseau s'attendait au mouvement réel. Les erreurs remontent dans le réseau et corrigent ses ~158 000 nombres, avec l'algorithme Adam.</p>
+        <table class="donnees">
+          <thead><tr><th>Groupe</th><th>Caractères</th><th>Réseau</th></tr></thead>
+          <tbody>
+            <tr><td>1 à 6</td><td>a i o x · l t e f h · c g s j · m n v w · b d p r u · k y z q</td><td>un seul, qui révise les anciennes lettres</td></tr>
+            <tr><td>7</td><td>les 26 majuscules</td><td>à part</td></tr>
+            <tr><td>8</td><td>les chiffres</td><td>à part</td></tr>
+            <tr><td>9</td><td>ponctuation et accents</td><td>à part</td></tr>
+          </tbody>
+        </table>
+        <p>Les lettres accentuées ne sont pas apprises : « é » est un « e » plus un accent, tous deux tracés par le réseau.</p>
+      </section>
+
+      <section id="controleur">
+        <span class="numero">6</span><h2>Le contrôleur : un filet de sécurité</h2>
+        <p>Le contrôleur n'est <strong>pas</strong> un réseau de neurones : c'est du code. Il connaît le plan de chaque lettre, tiré des vrais exemples (ses étapes, leur forme, sa longueur). Il intervient de deux façons :</p>
+        <ul>
+          <li><strong>Il repose le stylo</strong> : quand le réseau lève le stylo au milieu d'une lettre, le contrôleur calcule où le reposer.</li>
+          <li><strong>Il fait recommencer</strong> : une étape mal formée est effacée et le réseau la refait, jusqu'à 12 fois.</li>
+        </ul>
+        <div class="encadre"><p>Toute l'encre vient du réseau. Mais avec le contrôleur, une partie de la réussite vient des règles. C'est pourquoi les <a href="/notes">notes neuronales</a> mesurent le réseau <strong>seul</strong>.</p></div>
+      </section>
+
+      <section id="juges">
+        <span class="numero">7</span><h2>Les juges : qui dit si c'est réussi ?</h2>
+        <p>Deux juges indépendants notent chaque tracé. Un tracé n'est raté que si les deux le refusent.</p>
+        <ul>
+          <li><strong>Le lecteur</strong> : un second petit réseau, qui reconnaît la forme de l'encre.</li>
+          <li><strong>Le juge du geste</strong> : il compare le mouvement aux 5 vrais gestes les plus proches.</li>
+        </ul>
+        <p>Les juges ne servent qu'à noter. Le contrôleur ne les utilise jamais.</p>
+      </section>
+
+      <section id="suite">
+        <span class="numero">8</span><h2>Ce qui reste à faire</h2>
+        <p>Seul, le réseau trace très bien les traits eux-mêmes. Ses erreurs portent sur <strong>l'organisation des traits</strong> :</p>
+        <ul>
+          <li><strong>A</strong> : il oublie de lever le stylo pour la barre, et repart en M ;</li>
+          <li><strong>8</strong> : il s'arrête après la boucle du bas, et écrit un 6 ;</li>
+          <li><strong>X</strong> : il repose le stylo trop bas, ou ne le lève pas ;</li>
+          <li><strong>H</strong> : il se trompe de trait suivant, et écrit un T ou un F.</li>
+        </ul>
+        <p>Ces décisions n'arrivent qu'une ou deux fois par lettre, au milieu de dizaines de petits pas : l'entraînement leur donne peu de poids. C'est la prochaine piste.</p>
+        <a class="bouton plein" href="/notes">Voir les notes neuronales</a>
+      </section>
+    </article>
+  </div>
+</main>
+<script src="/commun.js"></script>
+</body>
+</html>

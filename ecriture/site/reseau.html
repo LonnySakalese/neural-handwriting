@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dans le réseau · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Dans le réseau</h1><p class="chapo">Ses vraies valeurs, point par point : ce qu'il reçoit, sa mémoire, où il vise, ce qu'il décide.</p></div>
+
+  <form id="f" class="boutons" style="align-items:center;margin-bottom:8px">
+    <label class="cache" for="texte">Texte</label>
+    <input id="texte" type="text" maxlength="60" style="flex:1 1 280px;width:auto">
+    <label class="inter"><input id="controle" type="checkbox" checked><span>Contrôleur</span></label>
+    <button class="bouton plein">Tracer</button>
+  </form>
+  <div class="message" id="message" role="status"></div>
+  <div class="feuille"><canvas id="c" role="img" aria-label="Le texte tracé par le réseau"></canvas></div>
+
+  <section id="dedans" hidden style="margin-top:16px">
+    <h2 style="margin-bottom:8px">Choisis une lettre</h2>
+    <div id="lettres" class="choix-lettres"></div>
+    <div class="carte lecteur">
+      <button type="button" class="bouton petit" id="recule">← Précédent</button>
+      <button type="button" class="bouton petit" id="lecture" aria-pressed="false">▶ Lecture</button>
+      <button type="button" class="bouton petit" id="avance">Suivant →</button>
+      <input id="curseur" type="range" min="0" value="0" aria-label="Point du tracé">
+      <span id="ou"></span>
+    </div>
+    <div class="chaine">
+      <div class="bloc" style="--n:#0e7490"><h3>1. Il reçoit</h3><div id="b1"></div></div>
+      <div class="bloc" style="--n:#7c3aed"><h3>2. Sa mémoire</h3><div id="b2"></div></div>
+      <div class="bloc" style="--n:#2563eb"><h3>3. Où aller</h3><div id="b3"></div></div>
+      <div class="bloc" style="--n:#be185d"><h3>4. Le stylo</h3><div id="b4"></div></div>
+      <div class="bloc" style="--n:#047857"><h3>5. Le contrôleur</h3><div id="b5"></div></div>
+    </div>
+    <div class="vue">
+      <div>
+        <div class="carte" id="loupe"><canvas id="z" role="img" aria-label="La lettre en cours de tracé, avec les zones visées par le réseau"></canvas></div>
+        <p class="legende"><span><i style="background:#1b2f6b"></i>déjà tracé</span><span><i style="background:#9cc3f3"></i>zones visées</span><span><i style="background:#e9a3a3"></i>effacé par le contrôleur</span><span><i style="background:#047857"></i>pose corrigée</span></p>
+      </div>
+      <div class="carte journal-carte"><h3>Le journal de la lettre</h3><ol id="journal"></ol></div>
+    </div>
+  </section>
+</main>
+<script src="/commun.js"></script>
+<script>
+const feuille = new Feuille($('c'), { lignesMin: 1 });
+const ETATS = ['continuer', 'lever', 'finir'];
+let suivi = [], ecrites = '', numero = 0, point = 0, reglagesVus = null, lecture = 0, choix = 0, demande = 0;
+
+async function tracer() {
+  const n = ++demande;
+  if (!$('texte').value.trim()) { $('message').textContent = 'Tape un texte.'; return; }
+  try {
+    const reglages = { texte: $('texte').value, soin: .8, controle: $('controle').checked, largeur: feuille.largeur, graine: hasard() };
+    const r = await envoyer({ ...reglages, suivre: 0 }), d = await r.json();
+    if (n !== demande) return;
+    if (!r.ok) throw new Error(d.erreur);
+    $('message').textContent = d.ignores.length ? 'Pas encore appris : ' + d.ignores.join(' ') : '';
+    feuille.afficher(d);
+    ouvrir(d, reglages);
+  } catch (e) { if (n === demande) $('message').textContent = e instanceof TypeError ? 'Le serveur ne répond pas. Relance Ecrire.bat.' : 'Erreur : ' + e.message; }
+}
+function ouvrir(d, reglages) { // le tracé vient d'être fait, avec le détail de sa première lettre
+  reglagesVus = reglages; ecrites = d.ecrites; choix++;
+  $('dedans').hidden = !ecrites;
+  $('lettres').innerHTML = '';
+  [...ecrites].forEach((l, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = l; b.setAttribute('aria-label', `Lettre ${i + 1} : ${l}`); b.onclick = () => suivre(i); $('lettres').append(b);
+  });
+  if (ecrites) montrerLettre(0, d.suivi);
+}
+async function suivre(i) { // même graine : le réseau refait exactement le même tracé
+  const n = ++choix;
+  try {
+    const r = await envoyer({ ...reglagesVus, suivre: i }), d = await r.json();
+    if (n === choix && r.ok) montrerLettre(i, d.suivi);
+  } catch { $('message').textContent = 'Le serveur ne répond pas. Relance Ecrire.bat.'; }
+}
+function montrerLettre(i, s) {
+  numero = i; suivi = s; arreter();
+  [...$('lettres').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
+  $('curseur').max = s.length - 1;
+  $('journal').innerHTML = '';
+  for (const [k, texte, couleur] of evenements()) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.dataset.k = k; b.style.setProperty('--n', couleur); b.innerHTML = `${texte} <small>point ${k + 1}</small>`;
+    b.onclick = () => { arreter(); aller(k); }; li.append(b); $('journal').append(li);
+  }
+  aller(0);
+}
+const enLAir = e => e.entree[2] === 0;                       // le stylo n'était pas en train de tracer
+const pose = e => e.n > 0 && enLAir(e);
+const correction = e => Math.hypot(e.pos[0] - e.voulu[0], e.pos[1] - e.voulu[1]);
+const REFUS = { etape: 'la forme ou la longueur est trop loin des vrais exemples', lettre: 'elle ressemble plus à une autre lettre' };
+function evenements() {
+  const l = [];
+  suivi.forEach((e, k) => {
+    if (e.n === 0) l.push([k, k ? 'Il recommence la lettre depuis le début.' : 'Il pose le stylo.', '#0e7490']);
+    else if (pose(e)) l.push([k, 'Il repose le stylo' + (correction(e) > .005 ? `. Le contrôleur corrige la pose de ${nb(correction(e))}.` : '.'), correction(e) > .005 ? '#047857' : '#0e7490']);
+    if (e.reprise) l.push([k, `Le contrôleur refuse : ${REFUS[e.avis]}. Retour au point ${suivi[k + 1].n + 1} de la lettre.`, '#b42318']);
+    else if (e.avis === 'bon' && e.etape && e.etat !== 2) l.push([k, 'Le contrôleur valide l\'étape.', '#047857']);
+    if (!e.reprise && e.etat === 1) l.push([k, `Il décide de lever le stylo (${pc(e.stylo[1])}).`, '#be185d']);
+    if (!e.reprise && k === suivi.length - 1) l.push([k, 'La lettre est finie' + (e.avis === 'bon' ? ', validée par le contrôleur.' : e.avis ? ', gardée telle quelle après 12 reprises.' : '.'), '#1f1d1a']);
+  });
+  return l;
+}
+const barre = (nom, v, choisi) => `<div class="barre${choisi ? ' choisi' : ''}"><span>${nom}</span><div><i style="width:${v * 100}%"></i></div><span>${pc(v)}</span></div>`;
+function aller(k) {
+  point = Math.max(0, Math.min(suivi.length - 1, k));
+  const e = suivi[point], [dx, dy, , leve, , x, y, long, traits, extremes] = e.entree;
+  $('curseur').value = point; $('ou').textContent = `point ${point + 1} / ${suivi.length}`;
+  $('recule').disabled = point === 0; $('avance').disabled = point === suivi.length - 1;
+  const sens = Math.hypot(dx, dy) < .05 ? 'aucun' : ['→', '↗', '↑', '↖', '←', '↙', '↓', '↘'][(Math.round(Math.atan2(dy, dx) / Math.PI * 4) + 8) % 8];
+  $('b1').innerHTML = `<p>Lettre : <b>${ecrites[numero]}</b></p><p>Dernier mouvement : <b>${sens}</b></p><p>Stylo : <b>${leve ? 'en l\'air' : 'posé'}</b></p>
+    <p>Position : <b>${nb(x)} ; ${nb(y)}</b></p><p>Lettre tracée à <b>${pc(long)}</b>, trait n° <b>${Math.round(traits * 2) + (leve ? 1 : 0)}</b>, <b>${Math.round(extremes * 4)}</b> sommets et creux passés</p>`;
+  const m = Math.max(...e.neurones.map(Math.abs)) || 1;
+  $('b2').innerHTML = `<div class="points" aria-hidden="true">${e.neurones.map(v => `<i style="opacity:${(.08 + .92 * Math.abs(v) / m).toFixed(2)}"></i>`).join('')}</div>
+    <p>160 neurones. Plus un point est foncé, plus le neurone est actif.</p><p>Il garde <b>${pc(e.garde)}</b> de ses souvenirs et laisse entrer <b>${pc(e.ecrit)}</b> de nouveau.</p>`;
+  const zones = e.parts.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 4);
+  if (!zones.some(([, i]) => i === e.zone)) zones[3] = [e.parts[e.zone], e.zone];
+  $('b3').innerHTML = `<p>Il hésite entre 10 zones et en tire une au sort, selon leur chance.</p>${zones.map(([v, i]) => barre('Zone ' + (i + 1), v, i === e.zone)).join('')}<p>Choisie : <b>zone ${e.zone + 1}</b></p>`;
+  $('b4').innerHTML = `<p>Et après ce point ?</p>${ETATS.map((n, i) => barre(n, e.stylo[i], i === e.etat)).join('')}<p>Décision : <b>${ETATS[e.etat]}</b></p>`;
+  const c = correction(e);
+  $('b5').innerHTML = !reglagesVus.controle ? '<p><b>Coupé.</b> Le réseau écrit seul : personne ne corrige ses poses ni ne le fait recommencer.</p>' :
+    (pose(e) && c > .005 ? `<p>Le réseau voulait se poser en ${nb(e.voulu[0])} ; ${nb(e.voulu[1])}.</p><p><b>Pose corrigée</b> en ${nb(e.pos[0])} ; ${nb(e.pos[1])}, sur le premier trait.</p>` : '') +
+    (e.reprise ? `<p><b>Refusé</b> : ${REFUS[e.avis]}. Il revient en arrière.</p>` : e.avis === 'bon' ? `<p><b>Validé</b> : ${e.etape || e.etat === 2 ? 'le tracé ressemble aux vrais exemples' : 'le tracé est long, mais reste acceptable'}.</p>` :
+     e.avis ? '<p><b>Accepté</b> faute de mieux, après 12 reprises.</p>' : pose(e) && c > .005 ? '' : '<p>Rien à vérifier ici. Il intervient à la fin de chaque étape.</p>');
+  let actuel = null;
+  for (const b of $('journal').querySelectorAll('button')) { b.removeAttribute('aria-current'); if (+b.dataset.k <= point) actuel = b; }
+  if (actuel) { actuel.setAttribute('aria-current', 'step'); const j = $('journal'), h = actuel.offsetTop - j.offsetTop; if (h < j.scrollTop || h + actuel.offsetHeight > j.scrollTop + j.clientHeight) j.scrollTop = h - 60; }
+  loupe();
+}
+function loupe() { // la lettre en grand, telle qu'elle est au point choisi
+  const cv = $('z'), g = cv.getContext('2d'), l = $('loupe').clientWidth, h = $('loupe').clientHeight, d = devicePixelRatio || 1;
+  cv.width = l * d; cv.height = h * d; cv.style.height = h + 'px';
+  const xs = suivi.map(e => e.pos[0]), ys = suivi.map(e => e.pos[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(-.2, ...ys), y1 = Math.max(1.1, ...ys);
+  const k = Math.min((l - 60) / Math.max(x1 - x0, .3), (h - 60) / (y1 - y0));
+  g.setTransform(d * k, 0, 0, -d * k, d * (l / 2 - k * (x0 + x1) / 2), d * (h / 2 + k * (y0 + y1) / 2));
+  g.lineCap = g.lineJoin = 'round';
+  const ligne = (a, b, couleur, large) => { g.strokeStyle = couleur; g.lineWidth = large / k; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };
+  for (const y of [0, 1]) ligne([x0 - 9, y], [x1 + 9, y], '#d6e1f0', 1);
+  const trace = [];
+  suivi.slice(0, point + 1).forEach(e => {
+    trace.splice(e.n).forEach((v, j, tous) => { if (j && !enLAir(v)) ligne(tous[j - 1].pos, v.pos, '#e9a3a3', 3); });
+    trace.push(e);
+  });
+  trace.forEach((e, i) => { if (i && !enLAir(e)) ligne(trace[i - 1].pos, e.pos, '#1b2f6b', 5); else { g.fillStyle = '#1b2f6b'; g.beginPath(); g.arc(...e.pos, 3 / k, 0, 7); g.fill(); } });
+  const e = suivi[point];
+  e.parts.forEach((v, i) => { // chaque zone : une ellipse, d'autant plus visible qu'elle a de chances
+    if (v < .01) return;
+    const [sx, sy] = e.largeurs[i], r = e.pente[i], a = Math.atan2(2 * r * sx * sy, sx * sx - sy * sy) / 2, m = (sx * sx + sy * sy) / 2, q = Math.hypot((sx * sx - sy * sy) / 2, r * sx * sy);
+    g.fillStyle = `rgba(37,125,224,${.12 + .4 * v})`; g.beginPath();
+    g.ellipse(...e.centres[i], Math.max(2 * Math.sqrt(m + q), 5 / k), Math.max(2 * Math.sqrt(Math.max(m - q, 0)), 5 / k), a, 0, 7); g.fill();
+  });
+  if (pose(e) && correction(e) > .005) { g.setLineDash([5 / k, 5 / k]); ligne(e.voulu, e.pos, '#047857', 2); g.setLineDash([]); }
+  g.fillStyle = pose(e) && correction(e) > .005 ? '#047857' : '#be185d'; g.beginPath(); g.arc(...e.pos, 6 / k, 0, 7); g.fill();
+}
+function arreter() { clearInterval(lecture); lecture = 0; $('lecture').textContent = '▶ Lecture'; $('lecture').setAttribute('aria-pressed', false); }
+$('lecture').onclick = () => {
+  if (lecture) return arreter();
+  if (point === suivi.length - 1) aller(0);
+  $('lecture').textContent = '❚❚ Pause'; $('lecture').setAttribute('aria-pressed', true);
+  lecture = setInterval(() => { aller(point + 1); if (point === suivi.length - 1) arreter(); }, 200);
+};
+$('recule').onclick = () => { arreter(); aller(point - 1); }; $('avance').onclick = () => { arreter(); aller(point + 1); };
+$('curseur').oninput = () => { arreter(); aller(+$('curseur').value); };
+$('f').onsubmit = e => { e.preventDefault(); tracer(); };
+
+const params = new URLSearchParams(location.search);
+if (params.get('controle') === '0') $('controle').checked = false;
+$('texte').value = params.get('texte') || 'Bonjour';
+feuille.preparer(); feuille.dessiner(); tracer();
+</script>
+</body>
+</html>
