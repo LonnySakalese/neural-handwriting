@@ -9,10 +9,12 @@
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Notes neuronales</h1><p class="chapo">Réseau seul, sans contrôleur : 200 tracés par caractère, notés par deux juges. Objectif : tout au vert.</p></div>
+  <div class="tete-page"><h1>Notes neuronales</h1><p class="chapo">Réseau seul, sans contrôleur, notés par deux juges. Objectif : tout au vert.</p>
+    <label class="choix-reseau">Réseau affiché <select id="reseau"><option value="">Réseaux validés</option></select></label></div>
+  <p class="bandeau-essai" id="bandeau-essai" hidden></p>
 
   <div class="resume">
-    <div class="carte"><b id="r-moy">…</b><span>note neuronale moyenne</span></div>
+    <div class="carte"><b id="r-moy">…</b><span>réseau seul, moyenne des caractères</span></div>
     <div class="carte"><b id="r-ok" style="color:var(--vert)">…</b><span>caractères à 95 % ou plus</span></div>
     <div class="carte"><b id="r-ko" style="color:var(--rouge)">…</b><span>caractères sous 95 %</span></div>
     <div class="carte"><b id="r-pire">…</b><span id="r-pire-l">le plus difficile</span></div>
@@ -33,7 +35,10 @@
   </div>
 
   <div class="notes-mise">
-    <div id="familles"></div>
+    <div>
+      <section class="a-corriger" id="a-corriger" hidden></section>
+      <div id="familles"></div>
+    </div>
     <aside class="carte detail" id="detail" aria-live="polite">
       <p class="vide">Choisis un caractère pour voir ses tracés et pourquoi il rate.</p>
     </aside>
@@ -42,9 +47,28 @@
 <script src="/commun.js"></script>
 <script>
 let notes = null, rapport = null, choisi = null, filtre = -1;
+let valides = null, bilanValide = null, essai = null, source = 'essai';  // essai : bilan d'un réseau en cours d'essai
 const echapper = c => c.replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
 
+function aCorriger() {
+  // Les caractères que le réseau seul n'écrit pas encore à 95 %, du plus faible au plus fort, avec leur cause principale.
+  const sous = Object.entries(notes.seul).filter(([c, v]) => v < .95 && (filtre < 0 || famille(c) === filtre)).sort((a, b) => a[1] - b[1]);
+  const zone = $('a-corriger');
+  zone.hidden = false;
+  if (!sous.length) { zone.innerHTML = `<h3>Sous 95 %</h3><p class="vide" style="color:var(--vert)">Aucun : tout est au vert.</p>`; return; }
+  zone.innerHTML = `<div class="titre-a-corriger"><h3>Sous 95 % : à corriger</h3><span>${sous.length} caractère${sous.length > 1 ? 's' : ''}, du plus faible au plus fort</span></div>
+    <div class="liste-a-corriger">${sous.map(([c, v]) => {
+      const t = teinte(v), b = rapport && rapport.caracteres[c], cause = b && b.causes.length ? b.causes[0] : null;
+      const rates = b ? b.causes.reduce((s, [, n]) => s + n, 0) : 0;
+      return `<button type="button" class="ligne-corriger" data-c="${echapper(c)}" aria-pressed="${c === choisi}">
+        <b style="--clair:${t.clair};--fort:${t.fort}">${echapper(c)}</b><span class="num" style="color:${t.fort}">${pc1(v)}</span>
+        <i><em style="width:${v * 100}%;background:${t.fort}"></em></i>
+        <small>${cause ? `${echapper(cause[0])} <span class="num">(${cause[1]} sur ${rates} ratés)</span>` : b ? 'aucun raté dans les ' + rapport.fois + ' tracés du bilan (la note vient de l\'examen sur 200)' : 'cause pas encore calculée : python -m ecriture.bilan'}</small></button>`;
+    }).join('')}</div>`;
+}
+
 function cases() {
+  aCorriger();
   const seul = Object.entries(notes.seul).filter(([c]) => filtre < 0 || famille(c) === filtre);
   const parNote = $('tri').checked;
   const groupes = parNote ? [['Du plus faible au plus fort', seul.sort((a, b) => a[1] - b[1])]] :
@@ -56,23 +80,37 @@ function cases() {
   }).join('')}</div></section>`).join('');
 }
 
+let vue = 'ordre';
 function detail(c) {
   choisi = c;
-  document.querySelectorAll('.case').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c));
+  document.querySelectorAll('.case, .ligne-corriger').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === c));
   history.replaceState(null, '', '#' + encodeURIComponent(c));
-  const v = notes.seul[c], avec = notes.controle[c], t = teinte(v), b = rapport && rapport.caracteres[c];
+  const dansEssai = essai && c in essai.caracteres;
+  const v = notes.seul[c], t = teinte(v);
+  const b = dansEssai && source === 'valide' ? bilanValide && bilanValide.caracteres[c] : rapport && rapport.caracteres[c];
   const ligne = (nom, x, couleur) => `<div class="ligne-note"><span>${nom}</span><div><i style="width:${x * 100}%;background:${couleur}"></i></div><span>${pc1(x)}</span></div>`;
   const statut = v >= .95 ? 'Il l\'écrit seul : objectif atteint.' : v >= .8 ? 'Presque : quelques ratés à corriger.' : 'Il a encore besoin du contrôleur.';
   let html = `<div class="grand" style="--clair:${t.clair};--fort:${t.fort}"><b>${echapper(c)}</b><div><h2>${pc1(v)}</h2><p style="margin:0;color:var(--gris)">${statut}</p></div></div>
-    <div class="comparaison">${ligne('Réseau seul', v, t.fort)}${avec === undefined ? '' : ligne('Avec contrôleur', avec, 'var(--encre)')}</div>`;
+    <div class="comparaison">${dansEssai
+      ? ligne('Essai', v, t.fort) + (bilanValide && bilanValide.caracteres[c] ? ligne('Validé', bilanValide.caracteres[c].reussite, teinte(bilanValide.caracteres[c].reussite).fort) : '')
+      : ligne('Réseau seul', v, t.fort)}</div>
+    ${dansEssai ? `<div class="entete-galerie"><h3>Tracés et causes de</h3><div class="puces petites" id="source-galerie">
+      <button class="puce" data-s="essai" aria-pressed="${source === 'essai'}">l'essai</button>
+      <button class="puce" data-s="valide" aria-pressed="${source === 'valide'}">du réseau validé</button></div></div>
+      <p class="aide" style="margin:0 0 12px">Mêmes hasards pour les deux réseaux : le n°7 de l'un et le n°7 de l'autre partent des mêmes tirages.</p>` : ''}`;
   if (b) {
     const rates = b.causes.reduce((s, [, n]) => s + n, 0);
     html += rates ? `<h3>Pourquoi il rate <span style="color:var(--gris);font-family:var(--corps);font-size:14px;font-weight:400">(${rates} sur ${rapport.fois} tracés)</span></h3>
       <ul class="causes">${b.causes.map(([cause, n]) => `<li><span>${echapper(cause)}</span><b>${n}</b></li>`).join('')}</ul>` :
       `<p style="color:var(--vert);font-weight:600">Aucun raté sur ${rapport.fois} tracés.</p>`;
-    html += `<h3 style="margin-bottom:8px">Ses tracés, sans aide</h3><div class="galerie">${b.trace.slice(0, 16).map(f =>
-      `<figure class="${f.juste ? 'bon' : 'rate'}" title="${f.juste ? 'Réussi' : 'Lu comme : ' + echapper(f.lu === '¤' ? 'rien de connu' : f.lu)}"><div class="boite">${miniature(f.traits, f.juste ? '#2c7a4b' : '#b9381f')}</div><figcaption>${f.juste ? 'réussi' : echapper(f.cause)}</figcaption></figure>`).join('')}</div>
-      <p style="color:var(--gris);font-size:13px;margin-top:8px">En rouge, les ratés ; en vert, les réussis. Le point de départ de chaque trait est là où le stylo se pose.</p>`;
+    const liste = vue === 'rates' && b.rates ? b.rates : b.trace.slice(0, 16);
+    html += `<div class="entete-galerie"><h3>Ses tracés, sans aide</h3>${b.rates ? `<div class="puces petites" id="vue-galerie">
+        <button class="puce" data-v="ordre" aria-pressed="${vue !== 'rates'}">Dans l'ordre</button>
+        <button class="puce" data-v="rates" aria-pressed="${vue === 'rates'}">Ratés seulement</button></div>` : ''}</div>
+      <div class="galerie">${liste.length ? liste.map((f, i) =>
+      `<figure class="${f.juste ? 'bon' : 'rate'}" title="Tracé n°${f.n ?? i + 1} — ${f.juste ? 'réussi' : 'lu comme : ' + echapper(f.lu === '¤' ? 'rien de connu' : f.lu)}"><div class="boite"><span class="numero">n°${f.n ?? i + 1}</span>${miniature(f.traits, f.juste ? '#2c7a4b' : '#b9381f')}</div><figcaption>${f.juste ? 'réussi' : echapper(f.cause)}</figcaption></figure>`).join('') : '<p class="vide">Aucun raté.</p>'}</div>
+      <p style="color:var(--gris);font-size:13px;margin-top:8px">${vue === 'rates' && b.rates ? 'Les premiers ratés parmi les ' + rapport.fois + ' tracés.' : 'Les ' + liste.length + ' premiers tracés sur ' + rapport.fois + ', dans l\'ordre : un échantillon fidèle.'}
+      Chaque numéro désigne toujours le même tracé. En rouge, les ratés ; en vert, les réussis ; le point marque où le stylo se pose.</p>`;
   } else html += '<p class="vide">Le détail des tracés n\'est pas encore calculé : lance <code>python -m ecriture.bilan</code>.</p>';
   const q = s => new URLSearchParams({ texte: s, controle: 0 });
   html += `<div class="boutons" style="margin-top:18px"><a class="bouton plein petit" href="/ecrire?${q(Array(8).fill(c).join(' '))}">Le voir écrire seul</a>
@@ -86,17 +124,47 @@ $('filtres').onclick = e => {
   filtre = +b.dataset.f; [...$('filtres').children].forEach(x => x.setAttribute('aria-pressed', x === b)); cases();
 };
 $('tri').onchange = cases;
+$('a-corriger').onclick = e => { const b = e.target.closest('.ligne-corriger'); if (b) { detail(b.dataset.c); if (innerWidth < 1000) $('detail').scrollIntoView({ behavior: 'smooth' }); } };
+$('detail').onclick = e => {
+  const b = e.target.closest('#vue-galerie .puce'); if (b) { vue = b.dataset.v; detail(choisi); }
+  const s = e.target.closest('#source-galerie .puce'); if (s) { source = s.dataset.s; detail(choisi); }
+};
 
-Promise.all([infos(), bilan()]).then(([d, b]) => {
-  notes = d.notes; rapport = b;
+function afficher() {
+  // Un essai remplace les notes de ses caractères par son bilan ; les autres gardent celles des réseaux validés.
+  notes = { seul: { ...valides.seul }, controle: valides.controle };
+  rapport = bilanValide ? { ...bilanValide, caracteres: { ...bilanValide.caracteres } } : null;
+  if (essai) {
+    for (const [c, x] of Object.entries(essai.caracteres)) { notes.seul[c] = x.reussite; if (rapport) rapport.caracteres[c] = x; }
+    const avant = Object.keys(essai.caracteres).map(c => bilanValide && bilanValide.caracteres[c] ? bilanValide.caracteres[c].reussite : null).filter(x => x !== null);
+    const apres = Object.values(essai.caracteres).map(x => x.reussite), moy = l => l.reduce((s, x) => s + x, 0) / l.length;
+    $('bandeau-essai').hidden = false;
+    $('bandeau-essai').innerHTML = `Essai <b>${essai.reseau}</b> : ses ${apres.length} caractères sont notés sur ${essai.fois} tracés sans contrôleur
+      (moyenne <b>${pc1(moy(apres))}</b>${avant.length ? `, contre ${pc1(moy(avant))} pour le réseau validé avec les mêmes hasards` : ''}). Les autres caractères restent ceux des réseaux validés.`;
+  } else $('bandeau-essai').hidden = true;
   const seul = Object.entries(notes.seul), v = seul.map(([, x]) => x), pire = seul.reduce((a, x) => x[1] < a[1] ? x : a);
   $('r-moy').textContent = pc1(v.reduce((s, x) => s + x, 0) / v.length);
   $('r-ok').textContent = v.filter(x => x >= .95).length;
   $('r-ko').textContent = v.filter(x => x < .95).length;
   $('r-pire').textContent = `${pire[0]} · ${pc(pire[1])}`; $('r-pire').style.color = teinte(pire[1]).fort;
   cases();
-  const voulu = decodeURIComponent(location.hash.slice(1));
-  detail(voulu in notes.seul ? voulu : pire[0]);
+  detail(choisi && choisi in notes.seul ? choisi : pire[0]);
+}
+
+async function choisirReseau(nom) {
+  essai = nom ? await fetch('/bilan?reseau=' + encodeURIComponent(nom)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  const u = new URL(location); nom ? u.searchParams.set('reseau', nom) : u.searchParams.delete('reseau'); history.replaceState(null, '', u);
+  afficher();
+}
+
+Promise.all([infos(), bilan(), fetch('/bilans').then(r => r.json()).catch(() => [])]).then(([d, b, liste]) => {
+  valides = d.notes; bilanValide = b;
+  $('reseau').innerHTML += liste.map(x => `<option value="${echapper(x.nom)}">Essai : ${echapper(x.nom)}</option>`).join('');
+  const voulu = decodeURIComponent(location.hash.slice(1)), nom = new URLSearchParams(location.search).get('reseau') || '';
+  if (voulu) choisi = voulu;
+  if (liste.some(x => x.nom === nom)) $('reseau').value = nom;
+  $('reseau').onchange = () => choisirReseau($('reseau').value);
+  choisirReseau($('reseau').value);
 });
 </script>
 </body>

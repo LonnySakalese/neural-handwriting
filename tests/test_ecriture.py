@@ -339,3 +339,64 @@ def test_direct_ecrit_l_entrainement_pour_la_page(tmp_path):
     d._sortie()  # déjà fini : l'état reste
     assert json.loads((tmp_path / "direct.json").read_text("utf-8"))["etat"] == "valide"
     assert Muet().fin_tour(1, 2, 3) is None
+
+
+def test_moments_cles_ponderes(stylo):
+    """Lever le stylo, s'arrêter et le saut en l'air comptent davantage ; les pertes affichées ne changent pas."""
+    exemples = [exemple("a", 3, [[0, .2], [.1, .3], [.4, 1], [.5, .9]], [0, 1, 0, 2]), exemple("b", 5, [[.1, 1], [0, .5]], [0, 2])]
+    simple = assembler(stylo, exemples, np.float64)
+    assert "poids_etat" not in simple
+    lot = assembler(stylo, exemples, np.float64, moments=5)
+    assert lot["poids_etat"][:, 0].tolist() == [1, 5, 1, 5] and lot["poids_etat"][:, 1].tolist() == [1, 5, 0, 0]
+    assert lot["poids_geste"][:, 0].tolist() == [1, 1, 5, 1]  # le saut vers le deuxième trait
+    assert stylo.perte(lot, False)[:2] == stylo.perte(simple, False)[:2]
+    double = simple | {"poids_etat": 2 * simple["masque"], "poids_geste": 2 * simple["masque"]}
+    g1, g2 = stylo.perte(simple)[2], stylo.perte(double)[2]
+    assert all(np.allclose(2 * g1[k], g2[k]) for k in g1)
+
+
+def test_apostrophe_et_accent_aigu_meme_trait():
+    from ecriture.lecteur import reconnu
+    assert reconnu("'", "´") and reconnu("´", "'") and reconnu("a", "a")
+    assert not reconnu("'", ",") and not reconnu("a", "o")
+
+
+
+def test_indications_8_et_0():
+    from ecriture.indications import boucles_du_8, respecte
+    a = np.linspace(0, 2 * np.pi, 60)
+    haut = np.c_[np.sin(a) * .4, 2.0 + .4 - np.cos(a) * .4]   # petite boucle, du croisement (y=2) vers le haut
+    bas = np.c_[-np.sin(a) * .6, 2.0 - .6 + np.cos(a) * .6]   # grosse boucle, du croisement vers le bas
+    huit = [np.vstack([haut[:45], bas[15:], haut[45:]])]
+    assert boucles_du_8(huit) == pytest.approx(1.5, abs=0.15) and respecte("8", huit)
+    assert not respecte("8", [np.c_[np.sin(a) * .6, np.cos(a)]])        # un 0 : pas de croisement
+    assert not respecte("0", [np.c_[np.sin(a) * .6, 1 - np.cos(a) * .6]])  # un cercle : pas ovale
+    assert not respecte("0", [np.c_[np.sin(a) * .2, 1 - np.cos(a) * .7]])  # trop étroit
+    assert respecte("0", [np.c_[np.sin(a) * .45, 1 - np.cos(a) * .7]])  # ovale : 1,4 / 0,9
+    assert respecte("5", [np.zeros((2, 2))])                              # pas d'indication
+
+
+def test_indications_minuscules():
+    from ecriture.indications import respecte
+    a = np.linspace(0, 2 * np.pi, 60)
+    o = np.c_[np.sin(a) * .5, 1 - np.cos(a) * .5]
+    assert respecte("o", [o])
+    assert not respecte("o", [np.vstack([o, [[.3, .1], [.6, .2], [.9, .3]]])])   # une queue qui sort de la boucle
+    droit = np.c_[np.zeros(20), np.linspace(1, -1, 20)]
+    assert respecte("p", [droit]) and not respecte("p", [np.c_[np.linspace(0, .8, 20), np.linspace(1, -1, 20)]])
+    assert respecte("x", [droit, droit]) and not respecte("x", [droit])
+    s_propre = np.c_[np.cos(np.linspace(0, 3, 30)) * np.linspace(1, -1, 30), np.linspace(1, 0, 30)]
+    assert respecte("s", [s_propre]) and not respecte("s", [np.vstack([s_propre, [[-1, .5], [1, .2]]])])
+
+
+def test_virages_au_milieu_d_un_s(stylo):
+    from ecriture.reseau import virages
+    t = np.linspace(0, 1, 40)
+    s_forme = np.c_[np.sin(2 * np.pi * t) * .5, -t * 2]          # tourne d'un côté, puis de l'autre
+    cercle = np.c_[np.sin(2 * np.pi * t) * .5, np.cos(2 * np.pi * t) * .5]
+    lot = assembler(stylo, [exemple("a", 1, s_forme, [0] * 39 + [2]), exemple("b", 1, cercle, [0] * 39 + [2])], np.float64,
+                    moments=5, avec_virages=True)
+    v = virages(lot["y"], lot["etat"], lot["masque"])
+    assert 18 <= np.flatnonzero(v[:, 0]).mean() <= 23      # au milieu du S
+    assert v[:, 1].sum() == 0                                # un cercle ne change jamais de sens
+    assert lot["poids_geste"][:, 0].max() == 5

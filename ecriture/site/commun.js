@@ -11,7 +11,7 @@ const ICONES = {
 };
 const PAGES = [['/', 'Tableau de bord'], ['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/reseau', 'Dans le réseau'], ['/comment', 'Documentation']];
 const PLUME = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2f55c0"/><path d="M9 23c3-1 5-4 7-7l5-6 2 2-6 5c-3 2-6 4-7 7z" fill="#fff"/><path d="M8.5 24.5l2-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`;
-const ETATS_DIRECT = { preparation: ['Préparation', 'vive'], apprentissage: ['Apprentissage', 'vive'], 'test seul': ['Test du réseau seul', 'vive'],
+const ETATS_DIRECT = { preparation: ['Préparation', 'vive'], apprentissage: ['Apprentissage', 'vive'], 'test seul': ['Test du réseau seul', 'vive'], auto: ['Auto-entraînement', 'vive'],
   'test avec contrôleur': ['Test avec contrôleur', 'vive'], examen: ['Examen', 'vive'], valide: ['Validé', 'ok'], echec: ['Non validé', 'ko'], arrete: ['Arrêté', 'ko'], aucun: ['Aucun', ''] };
 const direct = () => fetch('/direct').then(r => r.json()).catch(() => ({ etat: 'injoignable' }));
 const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'vive' && Date.now() / 1000 - e.maj > 300; // plus de nouvelles depuis 5 min

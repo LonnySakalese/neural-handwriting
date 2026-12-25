@@ -15,10 +15,10 @@
     <section class="carte panneau s7">
       <div class="titre-panneau"><h2>Notes neuronales</h2><a href="/notes">Détail →</a></div>
       <div class="kpi">
-        <div><b class="grand-chiffre" id="k-moy">…</b><span>moyenne, réseau seul</span></div>
+        <div><b class="grand-chiffre" id="k-moy">…</b><span>réseau seul, moyenne des caractères</span></div>
         <div><b class="grand-chiffre" id="k-ok" style="color:var(--vert)">…</b><span>à 95 % ou plus</span></div>
         <div><b class="grand-chiffre" id="k-ko" style="color:var(--rouge)">…</b><span>sous 95 %</span></div>
-        <div><b class="grand-chiffre" id="k-ctrl">…</b><span>moyenne avec contrôleur</span></div>
+        <div><b class="grand-chiffre" id="k-pire">…</b><span>le plus faible</span></div>
       </div>
       <div class="bande" id="bande"></div>
       <div class="boutons" style="justify-content:space-between;margin-top:10px">
@@ -46,7 +46,7 @@
     <section class="carte panneau s5">
       <div class="titre-panneau"><h2>Les quatre réseaux</h2></div>
       <table class="donnees">
-        <thead><tr><th>Réseau</th><th class="num">Caract.</th><th class="num">Seul</th><th class="num">Contrôleur</th><th>Le plus faible</th></tr></thead>
+        <thead><tr><th>Réseau</th><th class="num">Caract.</th><th class="num">Réseau seul</th><th>Le plus faible</th></tr></thead>
         <tbody id="reseaux"></tbody>
       </table>
       <p class="aide" style="margin:10px 0 0">Chaque réseau : LSTM de 160 neurones, mélange de 10 gaussiennes, environ 158 000 paramètres.</p>
@@ -75,7 +75,8 @@ infos().then(d => {
   $('k-moy').textContent = pc1(moyenne(seul.map(([, v]) => v)));
   $('k-ok').textContent = seul.filter(([, v]) => v >= .95).length;
   $('k-ko').textContent = seul.filter(([, v]) => v < .95).length;
-  $('k-ctrl').textContent = pc1(moyenne(Object.values(d.notes.controle)));
+  const pire = seul.reduce((a, x) => x[1] < a[1] ? x : a);
+  $('k-pire').textContent = `${pire[0]} · ${pc(pire[1])}`; $('k-pire').style.color = teinte(pire[1]).fort;
   const faibles = seul.filter(([, v]) => v < .8).sort((a, b) => a[1] - b[1]);
   $('faibles').innerHTML = faibles.length ? 'Sous 80 % : ' + faibles.map(([c, v]) => `<a href="/notes#${encodeURIComponent(c)}">${c}</a> <span class="num">${Math.round(v * 100)}</span>`).join(' · ') : 'Rien sous 80 %.';
   seul.sort((a, b) => famille(a[0]) - famille(b[0]) || (famille(a[0]) < 3 ? a[0].localeCompare(b[0]) : 0));
@@ -84,8 +85,7 @@ infos().then(d => {
   $('reseaux').innerHTML = FAMILLES.map(([nom], k) => {
     const l = seul.filter(([c]) => famille(c) === k); if (!l.length) return '';
     const pire = l.reduce((a, x) => x[1] < a[1] ? x : a);
-    return `<tr><td>${nom}</td><td class="num">${l.length}</td><td class="num" style="color:${teinte(moyenne(l.map(([, v]) => v))).fort}">${pc1(moyenne(l.map(([, v]) => v)))}</td>
-      <td class="num">${pc1(moyenne(l.map(([c]) => d.notes.controle[c])))}</td><td><a href="/notes#${encodeURIComponent(pire[0])}">${pire[0]}</a> <span class="num" style="color:${teinte(pire[1]).fort}">${pc(pire[1])}</span></td></tr>`;
+    return `<tr><td>${nom}</td><td class="num">${l.length}</td><td class="num" style="color:${teinte(moyenne(l.map(([, v]) => v))).fort}">${pc1(moyenne(l.map(([, v]) => v)))}</td><td><a href="/notes#${encodeURIComponent(pire[0])}">${pire[0]}</a> <span class="num" style="color:${teinte(pire[1]).fort}">${pc(pire[1])}</span></td></tr>`;
   }).join('');
 });
 

@@ -6,10 +6,11 @@ import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 
+from ecriture.bilan import BILANS_ESSAIS, NOM_ESSAI
 from ecriture.direct import FICHIER as FICHIER_DIRECT
 from ecriture.ecrire import Plume, ecrire
 from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE, SOIN
@@ -87,12 +88,20 @@ class Serveur(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._autorise():
             return self._repondre(403, {"erreur": "interdit"})
-        chemin = urlsplit(self.path).path
+        morceaux = urlsplit(self.path)
+        chemin = morceaux.path
         if chemin in FICHIERS:
             nom, genre = FICHIERS[chemin]
             return self._repondre(200, (SITE / nom).read_bytes(), genre)
+        if chemin == "/bilans":  # les essais dont le bilan est calculé, à comparer au réseau validé
+            essais = sorted(BILANS_ESSAIS.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True) if BILANS_ESSAIS.exists() else []
+            return self._repondre(200, [{"nom": f.stem, "groupe": int(NOM_ESSAI.fullmatch(f.stem).group(1))}
+                                        for f in essais if NOM_ESSAI.fullmatch(f.stem)])
         if chemin == "/bilan":
-            bilan = DOSSIER / "bilan.json"
+            reseau = parse_qs(morceaux.query).get("reseau", [""])[0]
+            if reseau and not NOM_ESSAI.fullmatch(reseau):  # jamais de chemin venu de la page
+                return self._repondre(400, {"erreur": "nom d'essai invalide"})
+            bilan = BILANS_ESSAIS / f"{reseau}.json" if reseau else DOSSIER / "bilan.json"
             if not bilan.exists():
                 return self._repondre(404, {"erreur": "pas de bilan : python -m ecriture.bilan"})
             return self._repondre(200, bilan.read_bytes())

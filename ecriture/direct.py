@@ -17,12 +17,12 @@ FICHIER = Path(__file__).with_name("modeles") / "essais" / "direct.json"
 
 
 class Direct:
-    def __init__(self, groupe, lettres, nouvelles, tours_max, lots_par_tour, lot, commande, fichier=FICHIER):
+    def __init__(self, groupe, lettres, nouvelles, tours_max, lots_par_tour, lot, commande, fichier=FICHIER, affiner=None):
         self.fichier, self.debut = Path(fichier), time.time()
         self.e = {"etat": "preparation", "groupe": groupe, "lettres": lettres, "nouvelles": nouvelles, "commande": commande,
                   "tours_max": tours_max, "lots_par_tour": lots_par_tour, "lot_taille": lot, "debut": self.debut,
                   "tour": 0, "lot": 0, "phase": None, "pas": None, "perte_lot": None, "besoin": {},
-                  "historique": [], "traces": {}, "journal": [], "examen": None}
+                  "historique": [], "traces": {}, "journal": [], "examen": None, "affiner": affiner}
         self.noter("Préparation : chargement des exemples et des deux juges.")
         atexit.register(self._sortie)
 
@@ -35,7 +35,14 @@ class Direct:
         self.fichier.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.fichier.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.e, ensure_ascii=False, separators=(",", ":")), "utf-8")
-        os.replace(tmp, self.fichier)
+        # Sous Windows, remplacer un fichier que la page est en train de lire est refusé : on réessaie,
+        # puis on abandonne cette mise à jour. L'affichage ne doit jamais arrêter l'entraînement.
+        for essai in range(5):
+            try:
+                os.replace(tmp, self.fichier)
+                return
+            except PermissionError:
+                time.sleep(0.05 * (essai + 1))
 
     def noter(self, texte):
         self.e["journal"] = (self.e["journal"] + [{"t": time.time() - self.debut, "texte": texte}])[-60:]

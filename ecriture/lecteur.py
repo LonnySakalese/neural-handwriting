@@ -14,6 +14,14 @@ H, L, FLOU, CACHE = 9, 8, 0.55, 256
 AUTRE = "¤"  # « ce n'est aucune de ces lettres »
 PAS_DES_LETTRES = "3478?@$€%<>"  # pour que le lecteur sache encore dire « ¤ » quand il connaît tout l'alphabet
 JUMELLES = "cosuvwxz"          # minuscules de même forme que leur majuscule : trop petites, donc refusées
+# Même trait, seule la place change : l'apostrophe est au-dessus d'un espace, l'accent aigu au-dessus d'une lettre.
+# Seul, sans voisin, un tracé ne peut pas être l'un plutôt que l'autre.
+MEME_TRAIT = {"'": "´", "´": "'"}
+
+
+def reconnu(voulu, lu):
+    """Le juge a-t-il lu le caractère voulu, ou un caractère au trait identique ?"""
+    return lu == voulu or MEME_TRAIT.get(voulu) == lu
 
 
 def forme(pos, etats):

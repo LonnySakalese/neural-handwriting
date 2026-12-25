@@ -65,6 +65,8 @@ class Stylo:
     def perte(self, lot, gradients=True, bruit=None):
         """lot : x (T,N,10), y (T,N,2), etat (T,N), masque (T,N), car (N,), style (N,).
 
+        Facultatif : poids_geste et poids_etat (T,N) remplacent le masque dans les gradients, pour insister
+        sur certains instants. Les pertes renvoyées restent non pondérées, comparables d'un essai à l'autre.
         Renvoie (perte du geste, perte de l'état du stylo, gradients).
         """
         p, (T, N) = self.p, lot["etat"].shape
@@ -96,7 +98,7 @@ class Stylo:
             return *pertes, None
 
         # Rétropropagation : d'abord les sorties, puis le temps à l'envers.
-        poids = (M / n)[..., None]
+        poids_g, poids_e = (lot.get(k, M) for k in ("poids_geste", "poids_etat"))
         gamma = softmax(logn)  # part de responsabilité de chaque gaussienne
         ax, ay = (zx - rho * zy) / r2, (zy - rho * zx) / r2
         dr = rho / r2 + zx * zy / r2 - q * rho / r2 ** 2
@@ -104,7 +106,9 @@ class Stylo:
         np.put_along_axis(de, lot["etat"][..., None], (juste - 1)[..., None], -1)
         dS = np.concatenate([pi - gamma, -gamma * ax / sx, -gamma * ay / sy,
                              -gamma * (zx * ax - 1) / sx * ex, -gamma * (zy * ay - 1) / sy * ey,
-                             -gamma * dr * RHO_MAX * (1 - tr ** 2), de], -1) * poids
+                             -gamma * dr * RHO_MAX * (1 - tr ** 2), de], -1)
+        dS[..., :6 * NB_G] *= (poids_g / n)[..., None]
+        dS[..., 6 * NB_G:] *= (poids_e / n)[..., None]
         dS = dS.astype(type_)
         plat = dS.reshape(-1, dS.shape[-1])
         g = {"V": Hd.reshape(-1, D_H).T @ plat, "bv": plat.sum(0)}
@@ -273,8 +277,37 @@ def entree(mouvement, etat, pos, progression):
     return np.concatenate([mouvement, np.eye(3)[etat], pos, progression], -1)
 
 
-def assembler(stylo, exemples, precision=np.float32):
-    """Met plusieurs exemples côte à côte, complétés par du vide masqué."""
+def virages(y, etat, masque):
+    """(T,N) : 1 aux instants où le trait change de sens de courbure (le milieu d'un S, le retour vers le centre
+    après le demi-arc d'un 8), à l'intérieur d'un trait ; et aux instants voisins."""
+    vu = np.zeros_like(masque)
+    tourne = y[:-1, :, 0] * y[1:, :, 1] - y[:-1, :, 1] * y[1:, :, 0]          # sens du virage entre deux pas
+    dans_trait = (etat[:-1] == TRACE) & (masque[1:] > 0)
+    tourne = np.where(dans_trait, tourne, 0)
+    lisse = np.copy(tourne)
+    lisse[1:-1] = (tourne[:-2] + tourne[1:-1] + tourne[2:]) / 3
+    seuil = 0.3 * np.median(np.abs(tourne[dans_trait])) if dans_trait.any() else 0  # ignore les petites hésitations
+    signe = np.where(np.abs(lisse) > seuil, np.sign(lisse), 0)
+    for n in range(y.shape[1]):
+        dernier = 0
+        for t in range(len(signe)):
+            if not dans_trait[t, n]:
+                dernier = 0
+                continue
+            if signe[t, n] and dernier and signe[t, n] != dernier:
+                vu[t:t + 2, n] = 1    # le pas où il change de sens, et le suivant
+            if signe[t, n]:
+                dernier = signe[t, n]
+    return vu * masque
+
+
+def assembler(stylo, exemples, precision=np.float32, moments=1, avec_virages=False):
+    """Met plusieurs exemples côte à côte, complétés par du vide masqué.
+
+    `moments` > 1 : les instants où le tracé s'organise comptent `moments` fois plus dans l'apprentissage :
+    décider de lever le stylo ou de s'arrêter (état du stylo), et choisir où le reposer (le saut en l'air).
+    `avec_virages` : aussi les instants où la courbe change de sens (voir virages).
+    """
     T, N = max(len(e[3]) for e in exemples), len(exemples)
     x, y = np.zeros((T, N, D_GESTE), precision), np.zeros((T, N, 2), precision)
     etat, masque = np.zeros((T, N), int), np.zeros((T, N), precision)
@@ -290,5 +323,12 @@ def assembler(stylo, exemples, precision=np.float32):
         pos = pos + y[t - 1] * PAS
         prog.avancer(pos, y[t - 1], x[t - 1, :, 2] == 0)
         x[t, :, -3:] = prog.valeurs(reference)
-    return {"x": x, "y": y, "etat": etat, "masque": masque,
+    lot = {"x": x, "y": y, "etat": etat, "masque": masque}
+    if moments != 1:
+        saut = np.zeros_like(masque)
+        saut[1:] = etat[:-1] == LEVE
+        lot["poids_etat"] = masque * (1 + (moments - 1) * (etat != TRACE))
+        cles = np.maximum(saut, virages(y, etat, masque)) if avec_virages else saut
+        lot["poids_geste"] = masque * (1 + (moments - 1) * cles)
+    return lot | {
             "car": np.array([stylo.alphabet.index(e[0]) for e in exemples]), "style": np.array([e[1] for e in exemples])}

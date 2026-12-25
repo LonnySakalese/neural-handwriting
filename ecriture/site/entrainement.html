@@ -97,6 +97,7 @@ function maintenant(e) {
   return {
     preparation: 'Il charge les vrais gestes et entraîne les deux juges qui noteront les tracés. Ça prend quelques minutes, avant le premier tour.',
     apprentissage: `Tour ${e.tour} : il répète les étapes 1 à 5 sur ${e.lots_par_tour} lots de ${e.lot_taille} gestes.${pas}` + (e.phase === 'lettres seules' ? ' Il travaille d\'abord seules les lettres bloquées, puis les assemblera avec les autres.' : ''),
+    auto: `Auto-entraînement : il écrit seul 300 fois chaque caractère qui a une indication de forme (8, 0…). On garde ses tracés reconnus par les juges, conformes à tes indications et de taille normale (garde-fou contre la dérive) ; il s'entraînera aussi dessus pendant les 5 prochains tours.`,
     'test seul': `Fin du tour ${e.tour} : il ne corrige plus rien. Il trace chaque lettre 100 fois sans aide, et les juges notent.`,
     'test avec contrôleur': `Le réseau seul a dépassé 75 % : il refait le test avec le contrôleur, la note qui décide de la validation.`,
     examen: 'Trois tours de suite au-dessus de 95 % : examen final sur des tracés neufs.',
@@ -140,15 +141,19 @@ function afficher(e) {
   const besoin = Object.entries(e.besoin).sort((a, b) => b[1] - a[1]), haut = besoin.length ? besoin[0][1] : 1;
   $('besoins').innerHTML = besoin.length ? besoin.map(([c, v]) => `<div><b>${c}</b><i style="width:${v / haut * 100}%"></i><span>${pc1(v)}</span></div>`).join('') : '<p class="vide">Au premier tour.</p>';
 
-  let suite = 0; for (let i = h.length - 1; i >= 0 && Object.keys(h[i].controle).length && Math.min(...Object.values(h[i].controle)) > .95; i--) suite++;
+  const aff = e.affiner != null, cle = aff ? 'seul' : 'controle';
+  let suite = 0; for (let i = h.length - 1; i >= 0 && Object.keys(h[i][cle]).length && Math.min(...Object.values(h[i][cle])) > .95; i--) suite++;
   const moySeul = dernier ? moyenne(Object.values(dernier.seul)) : 0;
   const regle = (ok, texte) => `<li><span class="${ok ? 'ok' : 'non'}">${ok ? '✓' : '○'}</span><span>${texte}</span></li>`;
-  $('regles').innerHTML = regle(moySeul > .75, `Réseau seul au-dessus de 75 % en moyenne, pour lancer le test avec contrôleur <span class="num">(${dernier ? pc1(moySeul) : '—'})</span>`) +
-    regle(suite >= 3, `Chaque lettre au-dessus de 95 % avec contrôleur, 3 tours de suite <span class="num">(${suite}/3)</span>`) +
+  $('regles').innerHTML = (aff
+    ? regle(true, `Affinage pour le réseau seul : lever, reposer et s'arrêter comptent <b>${e.affiner}×</b> plus. Le contrôleur n'est pas utilisé.`) +
+      regle(suite >= 3, `Chaque lettre au-dessus de 95 % <b>sans contrôleur</b>, 3 tours de suite <span class="num">(${suite}/3)</span>`)
+    : regle(moySeul > .75, `Réseau seul au-dessus de 75 % en moyenne, pour lancer le test avec contrôleur <span class="num">(${dernier ? pc1(moySeul) : '—'})</span>`) +
+      regle(suite >= 3, `Chaque lettre au-dessus de 95 % avec contrôleur, 3 tours de suite <span class="num">(${suite}/3)</span>`)) +
     regle(e.tour >= 10, 'Au moins 10 tours (sauf reprise)') +
     regle(e.etat === 'valide', 'Examen : chaque lettre au-dessus de 95 % sur 200 tracés neufs');
   $('examen').innerHTML = e.examen ? `<h3 style="margin-bottom:6px">Dernier examen</h3><table class="donnees"><thead><tr><th>Lettre</th><th class="num">Seul</th><th class="num">Contrôleur</th></tr></thead><tbody>${
-    lettres.map(c => `<tr><td>${c}</td><td class="num" style="color:${teinte(e.examen.seul[c]).fort}">${pc1(e.examen.seul[c])}</td><td class="num">${pc1(e.examen.controle[c])}</td></tr>`).join('')}</tbody></table>` : '';
+    lettres.map(c => `<tr><td>${c}</td><td class="num" style="color:${teinte(e.examen.seul[c]).fort}">${pc1(e.examen.seul[c])}</td><td class="num">${c in e.examen.controle ? pc1(e.examen.controle[c]) : '—'}</td></tr>`).join('')}</tbody></table>` : '';
 }
 
 async function suivre() {
