@@ -7,6 +7,5 @@ ecriture/brush/
 *.partiel
 ecriture/modeles/essais/
 
-# morpion : état des entraînements en direct (réécrit sans cesse)
-morpion/modeles/direct*.json
+# morpion : fichiers temporaires des entraînements (les direct_*.json, eux, gardent les résultats affichés par le site)
 morpion/modeles/*.tmp

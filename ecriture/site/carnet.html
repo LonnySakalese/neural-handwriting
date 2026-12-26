@@ -76,6 +76,7 @@
   </div>
   <div id="experiences"></div>
 </main>
+<script src="/langue.js"></script>
 <script src="/commun.js"></script>
 <script>
 const echapper = s => String(s ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
@@ -105,7 +106,7 @@ $('filtres-xp').onclick = e => {
   filtre = b.dataset.f; [...$('filtres-xp').children].forEach(x => x.setAttribute('aria-pressed', x === b)); afficher();
 };
 
-fetch('/carnet.json').then(r => r.json()).then(c => {
+fetch('/carnet.json' + (LANGUE === 'en' ? '?langue=en' : '')).then(r => r.json()).then(c => {
   carnet = c;
   $('objectif').textContent = c.objectif; $('mesure').textContent = c.mesure;
   $('lecons').innerHTML = c.lecons.map(x => `<li>${echapper(x)}</li>`).join('');

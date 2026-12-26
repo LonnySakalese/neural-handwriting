@@ -400,3 +400,17 @@ def test_virages_au_milieu_d_un_s(stylo):
     assert 18 <= np.flatnonzero(v[:, 0]).mean() <= 23      # au milieu du S
     assert v[:, 1].sum() == 0                                # un cercle ne change jamais de sens
     assert lot["poids_geste"][:, 0].max() == 5
+
+
+def test_carnet_anglais_suit_le_francais():
+    """Le carnet anglais a les mêmes fiches, dans le même ordre, avec les mêmes statuts et les mêmes tableaux."""
+    import json
+    from pathlib import Path
+    dossier = Path(__file__).parent.parent / "ecriture"
+    fr = json.loads((dossier / "carnet.json").read_text("utf-8"))
+    en = json.loads((dossier / "carnet.en.json").read_text("utf-8"))
+    assert [(x["id"], x["statut"]) for x in fr["experiences"]] == [(x["id"], x["statut"]) for x in en["experiences"]]
+    for a, b in zip(fr["experiences"], en["experiences"]):
+        assert set(a) == set(b), a["id"]
+        if "resultats" in a:
+            assert len(a["resultats"]["lignes"]) == len(b["resultats"]["lignes"]), a["id"]

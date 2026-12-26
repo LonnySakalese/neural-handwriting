@@ -7,7 +7,7 @@
 Everything is built by hand and runs locally on a plain CPU. No large pretrained model: every network is written, trained and
 tested here, mostly in NumPy with hand-written backpropagation.
 
-![Lab dashboard](docs/images/tableau-de-bord.png)
+![Lab dashboard](docs/images/en/tableau-de-bord.png)
 
 ## Projects
 
@@ -17,7 +17,7 @@ tested here, mostly in NumPy with hand-written backpropagation.
 | [Joined-up letters](ecriture/README.md#attacher-les-lettres) | A second network connects the letters of a word without lifting the pen. | groups 1 to 4 of 6 validated |
 | [Drawn reasoning](morpion/) | A gomoku (five-in-a-row) AI must decide by looking only at its own drawing: does the drawing really show what decides its move? | ongoing research, 6 experiments |
 
-The lab interface, the detailed docs of each project and the experiment log are in French.
+The lab website is in English and French (**FR | EN** button at the bottom of the menu). The detailed docs of each project are in French.
 
 ## Pen handwriting
 
@@ -41,7 +41,7 @@ The 11 characters below human level reach 99.4% of that level on average; the fu
 This score measures **legibility** (can you tell which letter it is?), not resemblance to a human hand: the network always writes
 in the same regular style, while every person writes in their own way.
 
-![The network writes a sentence](docs/images/ecrire.png)
+![The network writes a sentence](docs/images/en/ecrire.png)
 
 What helped most: learning in small groups of letters, a state machine that tells the network where it is in the letter,
 two independent judges (shape and gesture), and aiming at the previous stroke when the pen comes back down. Details in
@@ -52,7 +52,7 @@ two independent judges (shape and gesture), and aiming at the previous stroke wh
 A game AI split in two: one part looks at the board and draws, the other sees **only the drawing** and picks the square.
 Everything that decides the move must go through the drawing, so it can be tested: erase a mark, move it, show a blank canvas.
 
-![The network draws the diagram of the game](docs/images/pensee-dessinee.png)
+![The network draws the diagram of the game](docs/images/en/pensee-dessinee.png)
 
 | Experiment | What the decider sees | Same move as the engine | Takeaway |
 |---|---|---|---|
@@ -66,7 +66,7 @@ Everything that decides the move must go through the drawing, so it can be teste
 Failures are kept: each one exposed a trap that the measurements caught. Method, metrics and literature review:
 [morpion/README.md](morpion/README.md) and [reports/](reports/).
 
-![Playing against the engine, which scribbles its thinking](docs/images/morpion.png)
+![Playing against the engine, which scribbles its thinking](docs/images/en/morpion.png)
 
 ## Run it
 

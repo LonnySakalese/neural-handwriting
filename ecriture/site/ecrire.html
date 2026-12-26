@@ -52,6 +52,7 @@
     <div class="resultat" id="bilan" role="status"></div>
   </section>
 </main>
+<script src="/langue.js"></script>
 <script src="/commun.js"></script>
 <script>
 const feuille = new Feuille($('c'));
@@ -121,7 +122,7 @@ $('zero').onclick = () => { notes = vide(); localStorage.removeItem('notes' + cl
 const cle = () => infosTest.liaisons ? 'liaisons' + infosTest.liaisons : infosTest.groupe; // les notes des mots liés sont gardées à part
 const params = new URLSearchParams(location.search);
 if (params.get('controle') === '0') $('controle').checked = false;
-$('texte').value = params.get('texte') || 'Bonjour, je suis un réseau de neurones.';
+$('texte').value = params.get('texte') || (LANGUE === 'en' ? 'Hello, I am a neural network.' : 'Bonjour, je suis un réseau de neurones.');
 libelles(); feuille.preparer(); feuille.dessiner(); ecrire();
 infos().then(d => {
   if (d.liaisons) { $('choix-attache').hidden = false; $('attache').checked = true; ecrire(); }

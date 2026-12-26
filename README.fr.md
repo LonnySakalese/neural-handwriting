@@ -17,6 +17,8 @@ entraîné et testé ici, souvent en NumPy avec la rétropropagation écrite à 
 | [Lettres attachées](ecriture/README.md#attacher-les-lettres) | Un second réseau relie les lettres d'un mot sans lever le stylo. | groupes 1 à 4 validés sur 6 |
 | [Pensée dessinée](morpion/) | Une IA de morpion à 5 doit décider en ne regardant que son propre dessin : ce dessin dit-il vraiment ce qui décide son coup ? | recherche en cours, 6 expériences |
 
+Le site du labo existe en français et en anglais (bouton **FR | EN** en bas du menu).
+
 ## Écriture au stylo
 
 Le réseau apprend sur les gestes de 60 personnes (UJI Pen Characters), puis écrit dans le style d'une seule.

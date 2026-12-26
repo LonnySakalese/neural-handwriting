@@ -25,7 +25,8 @@ FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text
             "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
             "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"), "/morpion": ("morpion.html", "text/html"), "/morpion-entrainement": ("morpion-entrainement.html", "text/html"),
             "/liaisons": ("liaisons.html", "text/html"),
-            "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript")}
+            "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript"),
+            "/langue.js": ("langue.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         3: ["glace", "jolis", "cageots"],
         4: ["wagon", "vitamine", "maman"],
@@ -130,7 +131,9 @@ class Serveur(BaseHTTPRequestHandler):
                     "palier3_flou_penalite": "direct_palier3_flou_penalite.json"}.get(quoi, "direct.json")
             return self._repondre(200, f.read_bytes() if f.exists() else b'{"etat":"aucun"}')
         if chemin == "/carnet.json":
-            return self._repondre(200, Path(__file__).with_name("carnet.json").read_bytes())
+            anglais = Path(__file__).with_name("carnet.en.json")
+            en = parse_qs(morceaux.query).get("langue") == ["en"] and anglais.exists()
+            return self._repondre(200, (anglais if en else Path(__file__).with_name("carnet.json")).read_bytes())
         if chemin == "/direct":
             return self._repondre(200, FICHIER_DIRECT.read_bytes() if FICHIER_DIRECT.exists() else b'{"etat":"aucun"}')
         if chemin.startswith("/liaisons/poids/"):  # les poids du réseau des liaisons, tour par tour (page Liaisons)

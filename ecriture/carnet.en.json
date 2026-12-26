@@ -1,0 +1,350 @@
+{
+  "objectif": "Make the network write alone, without the controller: the controller is hand-written code; only the network counts.",
+  "mesure": "Score of the network alone: share of samples recognised by at least one of the two judges (Reader and Gesture judge), without controller. Always measured on fresh samples, never on those used to pick a round.",
+  "regles": [
+    "Change one thing at a time.",
+    "Always a control: the same training run, without the change being tested, from the same starting point.",
+    "The official score is measured on fresh samples (100 or 200 per character, fixed randomness).",
+    "Diagnose before fixing: look at the samples, then measure what the network does at the moment of the error."
+  ],
+  "lecons": [
+    "The failures of the network alone did not come from the shape of the strokes but from their organisation: when to lift the pen, where to put it back down, when to stop.",
+    "Giving more weight to these key moments in the loss gains 3 to 10 points depending on the network, proven against a control.",
+    "Self-training guided by shape hints passes a style on to the network (closed o: 93 → 270 matching samples out of 300), with no rule at all at writing time.",
+    "Without a guard rail, self-training drifts towards what the judges tolerate: the 7 widened up to 3 times its normal width.",
+    "Weighting a moment only helps if the decision is made there: at the turn of the 8, the decision is already made; weighting turns made the error worse.",
+    "Identified limit: the network does not know where it started; this is what keeps it from crossing back at the right spot in the 8.",
+    "Never change what the decider sees based on the right answer: erasing the ink on the engine's move left a hole that pointed at the move (M6)."
+  ],
+  "bilan": {
+    "colonnes": ["Network", "Before", "After", "What helped"],
+    "lignes": [
+      ["Lowercase", "96.6%", "99.3% (validated without controller, exam 99.6%)", "key moments + self-training (o, p, x, s)"],
+      ["Uppercase", "86.8%", "97.3% (exam 97.5%, in place)", "key moments"],
+      ["Digits", "92.9% (8: 53%)", "98.2% (exam 98.6%, 8: 94%)", "key moments + self-training (0, 8)"],
+      ["Punctuation", "97.6%", "—", "not worked on yet"]
+    ],
+    "note": "Scores of the network alone on 100 fresh samples per character (report), unless the 200-sample exam is mentioned."
+  },
+  "experiences": [
+    {
+      "id": "D1", "date": "2026-12-25", "reseau": "Uppercase", "statut": "diagnostic",
+      "titre": "Why X, H, A and 8 fail without the controller",
+      "question": "The network alone fails X (42%), H (43%), A (60%) and 8 (53%), while with the controller everything is above 95%. What fails?",
+      "methode": "200 samples per character without controller; each failure gets a cause taken from the letter's plan; galleries of failures.",
+      "resultats": {
+        "colonnes": ["Character", "Success", "Main cause"],
+        "lignes": [
+          ["X", "86/200", "2nd stroke misplaced (74), a single stroke (39)"],
+          ["H", "79/200", "wrong next stroke, 2 or 4 strokes"],
+          ["A", "120/200", "no pen lift for the bar (63 of 80 failures)"],
+          ["8", "109/200", "stops after the bottom loop: read as 6 (79 failures)"]
+        ]
+      },
+      "conclusion": "The strokes themselves are good. The errors are about how the drawing is organised: lifting the pen, putting it back down at the right spot, stopping. Hence the idea of E1."
+    },
+    {
+      "id": "E1", "date": "2026-12-25", "reseau": "Uppercase", "statut": "confirme",
+      "titre": "Key moments counted 5 times more",
+      "hypothese": "If lifting the pen, stopping and the jump in the air to the next stroke weigh more in the loss, the network alone will organise its drawing better.",
+      "methode": "Fine-tuning the validated network, 40 rounds, small step; these moments weigh 5 times more in the gradients (displayed losses stay unweighted).",
+      "temoin": "Same fine-tuning without weighting (stopped at round 33 by a bug writing the status file, fixed since).",
+      "resultats": {
+        "colonnes": ["", "Average, network alone", "A", "H", "X"],
+        "lignes": [
+          ["Start (validated)", "87.8%", "60%", "43%", "42%"],
+          ["Control, round 33", "91.4%", "58%", "58%", "90%"],
+          ["Moments ×5, round 33", "97.3%", "≥ 86%", "≥ 86%", "≥ 86%"],
+          ["Moments ×5, round 34, 200 fresh samples", "97.0%", "90%", "94%", "96%"]
+        ]
+      },
+      "conclusion": "Confirmed: the gain comes from the weighting, not from the extra training. Not validated in the strict sense: K and D stay below 95%.",
+      "commande": "python -m ecriture.groupes 7 --affiner 5"
+    },
+    {
+      "id": "E2", "date": "2026-12-25", "reseau": "Uppercase", "statut": "echec",
+      "titre": "Key moments counted 10 times more",
+      "hypothese": "Even more weight on the key moments would push K, Q, M and A above 95%.",
+      "methode": "Resume from the best round of E1 (round 34), weighting 10, 40 rounds.",
+      "resultats": {
+        "colonnes": ["", "Average", "Q", "K", "M", "A"],
+        "lignes": [
+          ["×5 round 34 (200 fresh)", "97.0%", "96%", "89%", "96%", "90%"],
+          ["×10 round 16 (200 fresh)", "97.9%", "90%", "92%", "94%", "94%"]
+        ]
+      },
+      "conclusion": "Plateau: about 97% round after round, as with 5. What remains is no longer a matter of key moments."
+    },
+    {
+      "id": "D2", "date": "2026-12-25", "reseau": "Uppercase", "statut": "diagnostic",
+      "titre": "The extra stroke of the Q",
+      "question": "51 Qs out of 200 have a 3rd stroke, while the training examples only have 2. Is the network hesitating?",
+      "methode": "Probability of stopping (rather than lifting the pen) at the end of the 2nd stroke; ink drawn at that moment.",
+      "resultats": {
+        "colonnes": ["", "Q that stops correctly", "Q that adds a stroke"],
+        "lignes": [
+          ["P(stop), median", "1.00", "0.00"],
+          ["Ink of the 2 strokes / reference", "0.96", "0.87"],
+          ["Tail length / reference", "0.20", "0.14"]
+        ]
+      },
+      "conclusion": "It is not rolling dice: it is sure it should continue. When the tail is too short, it judges the letter unfinished from the ink drawn, not from the shape. Not fixed."
+    },
+    {
+      "id": "E3", "date": "2026-12-25", "reseau": "Digits", "statut": "echec",
+      "titre": "Self-training, first version",
+      "hypothese": "If the network trains on its own samples that the judges recognise and that match the hints (oval 0, 8 with the top 1.5 times smaller), it will absorb them.",
+      "methode": "Moments ×5; every 5 rounds, 300 samples of each digit; the good ones make up half of the examples, for every digit.",
+      "temoin": "Moments ×5 alone.",
+      "resultats": {
+        "colonnes": ["Last 10 rounds", "Average", "8", "5", "7"],
+        "lignes": [
+          ["Control", "97.0%", "75%", "100%", "100%"],
+          ["Self v1", "91.3%", "100%", "71%", "49%"]
+        ]
+      },
+      "conclusion": "The 8 is fixed, but the 5 and the 7 drift: width of the 7 from 1.4 to 3.1 (real handwriting: 1.0). At each selection the judges tolerate a bit more, the network trains on it and amplifies it. The classic self-training trap, like drift in RLHF."
+    },
+    {
+      "id": "E4", "date": "2026-12-25", "reseau": "Digits", "statut": "confirme",
+      "titre": "Self-training with a guard rail",
+      "hypothese": "By self-training only the characters that have a hint, with a size guard rail, we keep the gain on the 8 without drift.",
+      "methode": "Only 0 and 8 self-train; a sample is kept only if its size is between the 5th and 95th percentile of real handwriting; 30% of the examples.",
+      "temoin": "Moments ×5 alone (E3).",
+      "resultats": {
+        "colonnes": ["", "Average", "8", "5", "7"],
+        "lignes": [
+          ["Control, last 10 rounds", "97.0%", "75%", "100%", "100%"],
+          ["Self + guard rail, last 10 rounds", "98.4%", "92%", "100%", "100%"],
+          ["Round 20, 100 fresh samples", "98.1%", "84%", "100%", "100%"]
+        ]
+      },
+      "conclusion": "Confirmed. 8s matching the hint: 15 out of 300 at the first selection, about 100 afterwards. Resumed up to round 30 (8: 91% on fresh samples), then put in place: exam 98.6%, 8 at 94%.",
+      "commande": "python -m ecriture.groupes 8 --auto 5"
+    },
+    {
+      "id": "E5", "date": "2026-12-25", "reseau": "Lowercase", "statut": "en place",
+      "titre": "Self-training the lowercase letters (o, p, x, s)",
+      "hypothese": "Hints: o does not leave its loop, straight p, x in two strokes, s with no stray stroke.",
+      "methode": "Same recipe as E4.",
+      "temoin": "Moments ×5 alone, same start.",
+      "resultats": {
+        "colonnes": ["", "Score (100 fresh)", "Validated alone", "closed o /300", "straight p /300"],
+        "lignes": [
+          ["Previously validated network", "96.6%", "—", "17", "209"],
+          ["Control", "99.4%", "yes, round 10", "93", "220"],
+          ["Self-trained", "99.3%", "yes, round 12", "270", "202"]
+        ]
+      },
+      "conclusion": "The score comes from the key moments (the control does the same). The style comes from self-training: the closed o goes from 93 to 270 out of 300. The p hint was not demanding enough to have an effect. Network put in place.",
+      "commande": "python -m ecriture.groupes 6 --auto 5"
+    },
+    {
+      "id": "D3", "date": "2026-12-25", "reseau": "Digits", "statut": "diagnostic",
+      "titre": "Why the 8 is the hardest",
+      "question": "Why does the 8 plateau when every other digit is at 100%?",
+      "methode": "Measurements on the real examples and on the network's samples; Lonny's idea: it loops straight away instead of making a half-arc.",
+      "resultats": {
+        "colonnes": ["Measure", "Value"],
+        "lignes": [
+          ["Real 8s that cross themselves", "100% (0: 34%, 6: 42%, 3: 6%)"],
+          ["Real 8s drawn the chosen way / matching the hint", "46 / 14 (11 people)"],
+          ["The 8s of the imitated person (bottom/top ratio)", "0.87 and 0.95: the opposite of the hint"],
+          ["Crossing at mid-height: successes / failures", "0.32 / 0.05 (left edge)"],
+          ["Failures that never cross", "14 out of 16"],
+          ["Gesture judge on real human 8s", "89%"]
+        ]
+      },
+      "conclusion": "Lonny was right: the failures do not come back towards the middle after the half-arc; they run along the left edge and make a 6 or a 0. To cross at the right spot, the network would need to know where it has already been."
+    },
+    {
+      "id": "E6", "date": "2026-12-25", "reseau": "Digits", "statut": "echec",
+      "titre": "Freeing the 8 from the imitated style",
+      "hypothese": "The imitated person draws the 8 the opposite way from the hint; learning the other people's matching 8s as if that person had written them would help.",
+      "methode": "The 14 real matching 8s are learned with the style of the imitated person.",
+      "temoin": "Same resume without this change.",
+      "resultats": {
+        "colonnes": ["Last 10 rounds", "8", "matching 8s kept /300"],
+        "lignes": [
+          ["Control", "95.3%", "~90"],
+          ["Adopted 8", "86.9%", "~60"]
+        ]
+      },
+      "conclusion": "Failure: 11 people, 11 ways of making the turn; mixing them blurs the most delicate moment. Change removed."
+    },
+    {
+      "id": "E7", "date": "2026-12-25", "reseau": "Digits", "statut": "echec",
+      "titre": "Turns counted 5 times more",
+      "hypothese": "The 8 fails at the turn that brings it back towards the middle: weighting the changes of direction of the curve would help.",
+      "methode": "The moments where the curvature changes direction (about 10% of the points) weigh 5 times more, on top of the key moments.",
+      "resultats": {
+        "colonnes": ["Out of 300 samples of 8", "Start", "With turns"],
+        "lignes": [
+          ["Runs along the left edge (the error)", "6.7%", "18.7%"],
+          ["Crossing at mid-height, median", "0.36", "0.28"],
+          ["9, last 10 rounds", "~96%", "~90%"]
+        ]
+      },
+      "conclusion": "Failure: the targeted error tripled. When the curve changes direction, the decision has already been made (during the half-arc). Option kept in the code (--virages), not used."
+    },
+    {
+      "id": "E8", "date": "2026-12-26", "reseau": "Uppercase", "statut": "en place",
+      "titre": "Exam before putting the uppercase network in place",
+      "question": "The best round of the ×10 trial (round 16, 97.9%) was picked on its scores: does it hold on samples it has never seen?",
+      "methode": "200 fresh samples per uppercase letter, network alone, never-used randomness (seed 4242), same judges; the old network takes the same exam.",
+      "temoin": "The uppercase network installed until then, on exactly the same requested samples.",
+      "resultats": {
+        "colonnes": ["Network", "Average", "H", "X", "A", "Q", "K", "Z", "M", "D"],
+        "lignes": [
+          ["Old", "87.1%", "35.5%", "40.5%", "53.0%", "71.0%", "78.5%", "85.0%", "88.5%", "89.0%"],
+          ["Round 16 (×10)", "97.5%", "96.0%", "97.5%", "90.5%", "91.0%", "93.0%", "98.0%", "97.0%", "93.0%"]
+        ]
+      },
+      "conclusion": "It holds: 97.5% versus 97.9% at selection, so the selection bias is small. No letter drops by more than 2 points; H goes from 36 to 96%, X from 40 to 98%, A from 53 to 90%. Put in place (old one kept in essais/groupe_7_avant_moments). Still below 95%: A, D, K, Q.",
+      "commande": "python -m ecriture.bilan"
+    },
+    {
+      "id": "E9", "date": "2026-12-26", "reseau": "All", "statut": "confirme",
+      "titre": "The score of real people, with the same judges",
+      "question": "98.3%: is that good or bad? What do the same judges give on real people's handwriting?",
+      "methode": "All real UJI handwriting of the 80 characters (60 people, 2 trials, 120 per character). Each one is scored by judges that never saw that person: reader trained on the other two thirds of the people, gesture judge compared with the other people only. Same rule as the network: failed if both judges reject it.",
+      "temoin": "The report of the network alone (200 fresh samples per character), as shown on the scores page.",
+      "resultats": {
+        "colonnes": ["Family", "Network alone", "Real people"],
+        "lignes": [
+          ["Lowercase", "99.6%", "94.0%"],
+          ["Uppercase", "97.5%", "88.8%"],
+          ["Digits", "98.6%", "96.9%"],
+          ["Punctuation", "97.6%", "97.6%"],
+          ["Average", "98.3%", "93.5%"]
+        ]
+      },
+      "conclusion": "The judges read only 93.5% of real handwriting: they are the ones making mistakes, not the humans. Real people therefore become the reference: the network is at human level for 69 characters out of 80 (lowercase 26/26, uppercase 21/26, digits 9/10, punctuation 13/18), and at 99.4% of that level on average for the other 11. Humans lose points mostly on uppercase letters that look like their lowercase (W 70%, O 73%, Z 78%, X 81%, C 83%) and on n (77%). The network stays below humans for 11 characters, mainly ' (80% vs 93%), ? (89% vs 99%), Q (91% vs 97%) and D (93% vs 98%): these are the real targets. Honest limit: the network always writes the same way, the one the gesture judge is built on, and the judges have seen the real letters of the person it imitates. On its own, the gesture judge reads only 69% of humans, against 90% for the reader. So we say \"at human level\", never \"more legible than humans\". And this is legibility, not resemblance to a human hand. Next measurement: judges trained without the imitated person.",
+      "commande": "python -m ecriture.humains"
+    },
+    {
+      "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
+      "titre": "Stage 1: the baseline that plays without drawing",
+      "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",
+      "methode": "600 games of the engine (depth 2) against itself, 24,653 positions; 90% for training, 10% for the exam. Network with 4 convolution layers, 30 passes, 8 symmetries. Then 20 games against the engine at depth 2 and 20 at depth 3, alternating who starts.",
+      "temoin": "The engine itself (it computes thousands of continuations ahead); the network computes nothing.",
+      "resultats": {
+        "colonnes": ["Measure", "Result"],
+        "lignes": [
+          ["Same move as the engine (exam)", "23.4% → 46.8%"],
+          ["Against the engine, depth 2", "12 won, 0 drawn, 8 lost"],
+          ["Against the engine, depth 3", "5 won, 0 drawn, 15 lost"],
+          ["Error when predicting the winner", "0.91 → 0.80 (almost nothing learned)"]
+        ]
+      },
+      "conclusion": "Without any search, the network already beats its teacher at depth 2 more than half of the time, but loses 3 times out of 4 at depth 3. The curve flattens around pass 20. This is the baseline: the drawing network (stage 2) will be compared with these numbers.",
+      "commande": "python -m morpion.apprendre 30"
+    },
+    {
+      "id": "M2", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
+      "titre": "Stage 1: draw what it sees",
+      "question": "Can a network that only sees the board draw the true diagram of the game: its own lines and the opponent's, with 2, 3 and 4 stones?",
+      "methode": "Answer key computed by code for each of the 572 five-square lines. Network with 4 convolution layers, then a small head per line. 12 passes on the same positions as the baseline, scored on the 2,466 exam positions.",
+      "temoin": "An earlier attempt (free drawing, no answer key): 8 strokes of the network's choice, 5 passes, only 6% same move as the engine and scribbles in the centre. Stopped.",
+      "resultats": {
+        "colonnes": ["Measure", "Pass 1", "Pass 3", "Pass 12"],
+        "lignes": [
+          ["Perfect positions (all lines of 3 and 4 correct, nothing extra)", "25.8%", "60.8%", "96.4%"],
+          ["Its own lines of 4 that it draws", "0%", "96.2%", "100%"],
+          ["Opponent lines of 4 that it draws", "0%", "98.5%", "99.8%"],
+          ["Its strokes of 4 that are true", "0%", "31.3%", "74.8%"]
+        ]
+      },
+      "conclusion": "With an answer key, it learns in 12 passes to see almost everything: it misses almost no line of 4, on either side. Its only flaw: it sees too many 4s for itself (1 in 4 does not exist). So it is too optimistic about its own lines, but it sees the opponent's dangers well. Next stage: play by looking only at this diagram.",
+      "commande": "python -m morpion.schema 12"
+    },
+    {
+      "id": "M3", "date": "2026-12-26", "reseau": "Gomoku", "statut": "diagnostic",
+      "titre": "Stage 2: play by looking only at its diagram",
+      "question": "If the decider sees only the stage-1 diagram (the lines, without the stones), does it play as well as the baseline that sees the board?",
+      "methode": "Stage-1 diagram network frozen; its lines are drawn on a 60 × 60 pixel canvas (blue / red, darker with more stones). A decider (5 convolution layers) sees only this canvas and imitates the engine. 15 passes, then 20 games against the engine at depth 2 and 20 at depth 3. Diagnosis on the exam positions where you can win in 1 move or must block a 4.",
+      "temoin": "M1: the same training, but seeing the board (46.8%, 12 wins out of 20 at depth 2).",
+      "resultats": {
+        "colonnes": ["Measure", "Baseline (sees the board)", "Stage 2 (sees the diagram)"],
+        "lignes": [
+          ["Same move as the engine", "46.8%", "37.3% (38.0% at best)"],
+          ["First choice on an occupied square", "0%", "18.3%"],
+          ["Against the engine, depth 2", "12 won, 8 lost", "0 won, 20 lost"],
+          ["Against the engine, depth 3", "5 won, 15 lost", "3 won, 17 lost"],
+          ["Win in 1 move when possible (56 positions)", "82%", "39%"],
+          ["Block an opponent 4 (445 positions)", "98%", "83%"]
+        ]
+      },
+      "conclusion": "The diagram is not enough to play well, and we know why: a stroke covers the 5 squares of the line without saying which one is empty. The decider sees there is a 4, but not where to play to complete or block it (39% instead of 82% to win in 1 move), and it often aims at an occupied square. The drawing shows exactly what its reasoning is missing. Lead: add the empty square of urgent lines to the diagram.",
+      "commande": "python -m morpion.palier2 15"
+    },
+    {
+      "id": "M4", "date": "2026-12-26", "reseau": "Gomoku", "statut": "diagnostic",
+      "titre": "Stage 3: three free marks that nobody corrects",
+      "question": "If we add to the line diagram 3 marks that the network places itself, with the sole goal of playing the right move, does it invent what stage 2 was missing (the empty square of a 4)?",
+      "methode": "Stage-1 lines frozen; a marker sees the board and places 3 full-ink dots (a hard choice of square, learned with the Gumbel trick); the decider sees only the canvas. 15 passes, measurements on 800 exam positions, then 40 games against the engine. First attempt with free ink and an ink cost: it stopped marking from the 1st pass, stopped.",
+      "temoin": "M3: the same decider without marks (lines only): 37.8% on the same 800 positions, 0/20 and 3/20 against the engine.",
+      "resultats": {
+        "colonnes": ["Measure", "Lines only (M3)", "Lines + 3 marks"],
+        "lignes": [
+          ["Same move as the engine", "37.8%", "39.0%"],
+          ["Wins in 1 move when it can (13 positions)", "15%", "15%"],
+          ["Blocks an opponent 4", "84%", "84%"],
+          ["Eraser: mark erased → move changed", "—", "7%"],
+          ["The reader guesses its move", "34%", "34%"],
+          ["Marks on an opponent stone / its own / empty square", "—", "89% / 9% / 2%"],
+          ["Against the engine, depth 2 / 3", "0/20, 3/20", "2/20, 2/20"]
+        ]
+      },
+      "conclusion": "It did invent something: pointing at stones, which the line diagram does not draw. But it mostly points at opponent stones, often two marks on the same square, and almost never at the empty square that wins or blocks. The marks matter little (7% of moves changed by the eraser) and do not make it stronger. Likely limit of the learning: choosing a hard square gives too weak a signal to discover where to mark.",
+      "commande": "python -m morpion.palier3 15"
+    },
+    {
+      "id": "M5", "date": "2026-12-26", "reseau": "Gomoku", "statut": "echec",
+      "titre": "Stage 3, track 1: blurred then sharp marks",
+      "question": "If the marks start as blurry blobs it can slide, then tighten, does it learn where to mark better than with sharp marks from the start (M4)?",
+      "methode": "Same network as M4. Passes 1 to 10: each mark is a blob spread according to its scores, tighter and tighter (blur 1 → 0.05). Passes 11 to 15: sharp marks. Measurements and games always with sharp marks.",
+      "temoin": "M4: sharp marks from the start (39.0%, 2/20 and 2/20).",
+      "resultats": {
+        "colonnes": ["Measure", "End of blur (pass 10)", "End (pass 15, sharp)", "M4"],
+        "lignes": [
+          ["Same move as the engine, sharp marks", "12.9%", "37.1%", "39.0%"],
+          ["Training error (with the training marks)", "1.83", "2.42", "2.26"],
+          ["Eraser: mark erased → move changed", "36%", "4%", "7%"],
+          ["Marks on the move it will play", "38% (69% at pass 2)", "19%", "0%"],
+          ["The reader guesses its move", "42% (97% at pass 1)", "19%", "34%"],
+          ["Against the engine, depth 2 / 3", "—", "2/20, 0/20", "2/20, 2/20"]
+        ]
+      },
+      "conclusion": "A failure for strength, but two lessons. 1) With the blur, it immediately invents the \"I play here\" arrow: its marks land on its move and really matter (36% with the eraser). 2) The blur is a hidden channel: with its blobs it learns better than the baseline itself (error 1.83), but once made sharp they say almost nothing (12.9%); the shape of the blob carried the information. When switching to sharp, everything collapses and it relearns to ignore its marks. Underlying question: the marker sees the whole board, so it can decide on its own and just point at its move; the drawing becomes faithful but does not show why.",
+      "commande": "python -m morpion.palier3 15 --flou"
+    },
+    {
+      "id": "M6", "date": "2026-12-26", "reseau": "Gomoku", "statut": "echec",
+      "titre": "Stage 3: arrow forbidden (mark on the move to play erased)",
+      "question": "If a mark placed on the move to play is erased during training, does it show something other than \"I play here\": a danger, a crossing, a line?",
+      "methode": "Exactly M5 (blurred then sharp), with a single difference: during training, whatever falls on the square of the engine's move is erased before the decider sees it.",
+      "temoin": "M5: same training without the ban (37.1%, 2/20 and 0/20).",
+      "resultats": {
+        "colonnes": ["Measure", "Blurred phase (passes 2 to 10)", "End (pass 15, sharp)", "M5"],
+        "lignes": [
+          ["Training error", "0.000 to 0.02 (perfect)", "2.45", "2.42"],
+          ["Same move as the engine, sharp marks", "2 to 5%", "30.9%", "37.1%"],
+          ["Marks on its move", "0%", "0%", "19%"],
+          ["Marks right next to its move", "26 to 39%", "23%", "—"],
+          ["Marks on a stone", "27 to 85%", "61%", "—"],
+          ["Against the engine, depth 2 / 3", "—", "0/20, 0/20", "2/20, 0/20"]
+        ]
+      },
+      "conclusion": "A failure, but a very instructive one: the rule itself leaked the answer. Erasing the ink on the move's square makes a HOLE in the blurry blob, at the exact location of the move: the decider learned to read this hole and guesses the engine's move perfectly (error 0.000), without understanding anything about the game (2 to 5% as soon as the marks are sharp). It also found the shifted arrow: up to 39% of marks right next to the move. Method rule: never change what the decider sees based on the right answer. Fix: penalise the marker when it marks on or next to the move, without erasing anything.",
+      "commande": "python -m morpion.palier3 15 --flou --sans-fleche"
+    },
+    {
+      "id": "P1", "date": "", "reseau": "All", "statut": "a faire",
+      "titre": "A \"where I started\" landmark",
+      "hypothese": "If the network receives as input its position relative to the starting point of the stroke, it will know where to cross back (8) and when a letter is finished (Q).",
+      "methode": "New network input; re-fine-tuning of the 4 networks; control without the new input; criterion fixed in advance: 8 above 95% on 200 fresh samples.",
+      "conclusion": "An architecture change, to be done once and done properly."
+    }
+  ]
+}

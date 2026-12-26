@@ -33,11 +33,18 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   app.className = 'app'; cote.className = 'cote'; contenu.className = 'contenu';
   cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>neural-handwriting<small>écriture · morpion · recherche</small></span></a>
     <nav class="menu" aria-label="Pages" id="menu"></nav>
-    <button type="button" class="regler-menu" id="regler-menu">Gérer le menu</button>
+    <div class="pied-menu"><button type="button" class="regler-menu" id="regler-menu">Gérer le menu</button>
+      <div class="langues" role="group" aria-label="Langue / Language" translate="no"><button type="button" data-langue="fr" aria-pressed="${LANGUE === 'fr'}">FR</button><button type="button" data-langue="en" aria-pressed="${LANGUE === 'en'}">EN</button></div></div>
     <a class="etat-cote" href="/entrainement" id="etat-cote"><span class="pastille"></span>Entraînement…</a>`;
   const style = document.createElement('style');
   style.textContent = `.regler-menu { background: none; border: 1px dashed #3a4058; color: #8a8f9c; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; text-align: left; }
     .regler-menu:hover { color: #fff; border-color: #5a6280; }
+    .pied-menu { display: flex; gap: 8px; align-items: stretch; }
+    .pied-menu .regler-menu { flex: 1; }
+    .langues { display: flex; border: 1px solid #3a4058; border-radius: 8px; overflow: hidden; flex: none; }
+    .langues button { background: none; border: 0; color: #8a8f9c; font-size: 12px; font-weight: 600; padding: 0 9px; cursor: pointer; }
+    .langues button[aria-pressed="true"] { background: #3a4058; color: #fff; }
+    .langues button:hover { color: #fff; }
     .menu .titre-section { margin: 14px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6f7484; }
     .menu .ligne-menu { display: flex; align-items: center; gap: 4px; }
     .menu .ligne-menu a { flex: 1; min-width: 0; }
@@ -75,6 +82,7 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   const garder = () => { localStorage.setItem('labo-menu', JSON.stringify(reglage)); dessinerMenu(); };
   cote.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.langue) return b.dataset.langue !== LANGUE && changerLangue(b.dataset.langue);
     if (b.id === 'regler-menu') { edition = !edition; return dessinerMenu(); }
     if (b.dataset.cacher) {
       const m = new Set(reglage.masques || []);
