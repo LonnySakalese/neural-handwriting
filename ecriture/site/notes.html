@@ -13,8 +13,9 @@
     <label class="choix-reseau">Réseau affiché <select id="reseau"><option value="">Réseaux validés</option></select></label></div>
   <p class="bandeau-essai" id="bandeau-essai" hidden></p>
 
-  <div class="resume">
+  <div class="resume" id="resume">
     <div class="carte"><b id="r-moy">…</b><span>réseau seul, moyenne des caractères</span></div>
+    <div class="carte" id="c-humains" hidden><b id="r-humains">…</b><span>vraies personnes, mêmes juges</span></div>
     <div class="carte"><b id="r-ok" style="color:var(--vert)">…</b><span>caractères à 95 % ou plus</span></div>
     <div class="carte"><b id="r-ko" style="color:var(--rouge)">…</b><span>caractères sous 95 %</span></div>
     <div class="carte"><b id="r-pire">…</b><span id="r-pire-l">le plus difficile</span></div>
@@ -48,6 +49,7 @@
 <script>
 let notes = null, rapport = null, choisi = null, filtre = -1;
 let valides = null, bilanValide = null, essai = null, source = 'essai';  // essai : bilan d'un réseau en cours d'essai
+let humains = {};  // la note de vraies personnes avec les mêmes juges (python -m ecriture.humains)
 const echapper = c => c.replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
 
 function aCorriger() {
@@ -93,7 +95,8 @@ function detail(c) {
   let html = `<div class="grand" style="--clair:${t.clair};--fort:${t.fort}"><b>${echapper(c)}</b><div><h2>${pc1(v)}</h2><p style="margin:0;color:var(--gris)">${statut}</p></div></div>
     <div class="comparaison">${dansEssai
       ? ligne('Essai', v, t.fort) + (bilanValide && bilanValide.caracteres[c] ? ligne('Validé', bilanValide.caracteres[c].reussite, teinte(bilanValide.caracteres[c].reussite).fort) : '')
-      : ligne('Réseau seul', v, t.fort)}</div>
+      : ligne('Réseau seul', v, t.fort)}${c in humains ? ligne('Vraies personnes', humains[c], 'var(--gris)') : ''}</div>
+    ${c in humains ? `<p class="aide" style="margin:4px 0 0">${v >= humains[c] ? 'Le réseau est lu au moins aussi bien que de vraies personnes.' : `De vraies personnes sont lues ${pc1(humains[c] - v)} plus souvent.`}</p>` : ''}
     ${dansEssai ? `<div class="entete-galerie"><h3>Tracés et causes de</h3><div class="puces petites" id="source-galerie">
       <button class="puce" data-s="essai" aria-pressed="${source === 'essai'}">l'essai</button>
       <button class="puce" data-s="valide" aria-pressed="${source === 'valide'}">du réseau validé</button></div></div>
@@ -144,6 +147,11 @@ function afficher() {
   } else $('bandeau-essai').hidden = true;
   const seul = Object.entries(notes.seul), v = seul.map(([, x]) => x), pire = seul.reduce((a, x) => x[1] < a[1] ? x : a);
   $('r-moy').textContent = pc1(v.reduce((s, x) => s + x, 0) / v.length);
+  // La même moyenne chez de vraies personnes, sur les mêmes caractères : la barre à atteindre.
+  const h = seul.filter(([c]) => c in humains).map(([c]) => humains[c]);
+  $('c-humains').hidden = !h.length;
+  $('resume').style.gridTemplateColumns = h.length ? 'repeat(5, minmax(0, 1fr))' : '';
+  if (h.length) $('r-humains').textContent = pc1(h.reduce((s, x) => s + x, 0) / h.length);
   $('r-ok').textContent = v.filter(x => x >= .95).length;
   $('r-ko').textContent = v.filter(x => x < .95).length;
   $('r-pire').textContent = `${pire[0]} · ${pc(pire[1])}`; $('r-pire').style.color = teinte(pire[1]).fort;
@@ -158,7 +166,7 @@ async function choisirReseau(nom) {
 }
 
 Promise.all([infos(), bilan(), fetch('/bilans').then(r => r.json()).catch(() => [])]).then(([d, b, liste]) => {
-  valides = d.notes; bilanValide = b;
+  valides = d.notes; bilanValide = b; humains = d.notes.humains || {};
   $('reseau').innerHTML += liste.map(x => `<option value="${echapper(x.nom)}">Essai : ${echapper(x.nom)}</option>`).join('');
   const voulu = decodeURIComponent(location.hash.slice(1)), nom = new URLSearchParams(location.search).get('reseau') || '';
   if (voulu) choisi = voulu;

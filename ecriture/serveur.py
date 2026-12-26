@@ -48,6 +48,14 @@ def dernier_groupe():
     return max(numeros), plume, plume.alphabet, notes_examen(fiches.values())
 
 
+def notes_humaines():
+    """La note de vraies personnes avec les mêmes juges (python -m ecriture.humains), lue à chaque fois."""
+    try:
+        return {c: v["reussite"] for c, v in json.loads((DOSSIER / "humains.json").read_text("utf-8"))["caracteres"].items()}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def notes_examen(fiches):
     """Notes de l'examen de chaque caractère : réseau seul, et avec contrôleur."""
     notes = {"seul": {}, "controle": {}}
@@ -144,7 +152,7 @@ class Serveur(BaseHTTPRequestHandler):
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
             return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees, "liaisons": self.liaisons,
                                         "mots": MOTS_LIES[self.liaisons] if self.liaisons else (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
-                                        "notes": self.notes, "parametres": self.parametres})
+                                        "notes": self.notes | {"humains": notes_humaines()}, "parametres": self.parametres})
         self._repondre(404, {"erreur": "introuvable"})
 
     def do_POST(self):

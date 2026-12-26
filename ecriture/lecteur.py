@@ -103,6 +103,8 @@ class Lecteur:
             p = entrainer(np.vstack([x[~test] for x in X]), np.tile(Y[~test], 4), len(self.reponses))
             lu[test] = reconnaitre(p, X[0][test])
         self.reussite = {c: float((lu[Y == i] == i).mean()) for i, c in enumerate(self.reponses)}
+        # ce qu'il a lu chez chaque vraie personne, sans l'avoir vue : (caractère, personne, essai) -> réponse
+        self.croise = {(e[0], e[1], e[2]): self.reponses[i] for e, i in zip(ex, lu)}
         self.p = entrainer(np.vstack(X), np.tile(Y, 4), len(self.reponses))
 
     def lire(self, dessins):
@@ -118,7 +120,7 @@ class JugeGeste:
         exemples = [e for v in par_lettre.values() for e in v]
         self.gestes = np.array([self._geste(e[3]) for e in exemples])
         self.lettres = np.array([c for c, v in par_lettre.items() for _ in v])
-        qui = np.array([e[1] for e in exemples])
+        qui = self.qui = np.array([e[1] for e in exemples])
         d = ((self.gestes[:, None] - self.gestes[None]) ** 2).sum(-1) if len(exemples) < 500 else np.array(
             [((self.gestes - g) ** 2).sum(1) for g in self.gestes])
         d[qui[:, None] == qui] = np.inf  # jugé sans les exemples de la même personne
@@ -140,6 +142,12 @@ class JugeGeste:
             return AUTRE
         lettres, nombre = np.unique(self.lettres[proches], return_counts=True)
         return str(lettres[nombre.argmax()])
+
+    def lire_sans(self, pos, personne):
+        """Lit un vrai geste sans regarder les exemples de la même personne."""
+        d = ((self.gestes - self._geste(pos)) ** 2).sum(1)
+        d[self.qui == personne] = np.inf
+        return self._vote(d)
 
     def lire(self, dessins):
         return "".join(self._vote(((self.gestes - self._geste(p)) ** 2).sum(1)) for p, _ in dessins)

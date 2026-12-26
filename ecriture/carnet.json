@@ -497,6 +497,52 @@
       "commande": "python -m ecriture.bilan"
     },
     {
+      "id": "E9",
+      "date": "2026-12-26",
+      "reseau": "Tous",
+      "statut": "confirme",
+      "titre": "La note de vraies personnes, avec les mêmes juges",
+      "question": "98,3 %, est-ce bien ou mal ? Que donnent les mêmes juges sur l'écriture de vraies personnes ?",
+      "methode": "Toutes les vraies écritures UJI des 80 caractères (60 personnes, 2 essais, 120 par caractère). Chacune est notée par des juges qui n'ont jamais vu cette personne : lecteur appris sur les deux autres tiers des personnes, juge du geste comparé aux autres personnes seulement. Même règle que le réseau : raté si les deux juges refusent.",
+      "temoin": "Le bilan du réseau seul (200 tracés neufs par caractère), tel qu'affiché sur la page des notes.",
+      "resultats": {
+        "colonnes": [
+          "Famille",
+          "Réseau seul",
+          "Vraies personnes"
+        ],
+        "lignes": [
+          [
+            "Minuscules",
+            "99,6 %",
+            "94,0 %"
+          ],
+          [
+            "Majuscules",
+            "97,5 %",
+            "88,8 %"
+          ],
+          [
+            "Chiffres",
+            "98,6 %",
+            "96,9 %"
+          ],
+          [
+            "Ponctuation",
+            "97,6 %",
+            "97,6 %"
+          ],
+          [
+            "Moyenne",
+            "98,3 %",
+            "93,5 %"
+          ]
+        ]
+      },
+      "conclusion": "Le réseau seul est mieux lu que la moyenne des vraies personnes (98,3 % contre 93,5 %). Les humains perdent surtout sur les majuscules qui ressemblent à leur minuscule (W 70 %, O 73 %, Z 78 %, X 81 %, C 83 %) et sur n (77 %). Le réseau reste sous les humains pour 11 caractères, surtout ' (80 % contre 93 %), ? (89 % contre 99 %), Q (91 % contre 97 %) et D (93 % contre 98 %) : ce sont les vraies cibles. Limite honnête : le réseau écrit toujours de la même façon, celle sur laquelle le juge du geste est construit, et les juges ont vu les vraies lettres de la personne qu'il imite. Seul, le juge du geste ne lit que 69 % des humains, contre 90 % pour le lecteur. Le chiffre juste est donc : aussi lisible qu'un humain soigneux, pas « meilleur que les humains ». Prochaine mesure : des juges appris sans la personne imitée.",
+      "commande": "python -m ecriture.humains"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

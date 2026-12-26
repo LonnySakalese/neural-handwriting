@@ -11,7 +11,7 @@ Pas de modèle géant téléchargé : chaque réseau est écrit, entraîné et t
 
 | Projet | En une phrase | Où en est-il |
 |---|---|---|
-| [Écriture au stylo](ecriture/) | Un LSTM en NumPy pur trace chaque lettre au stylo, un mouvement après l'autre. | 80 caractères, **98,3 %** lus par les juges sans aucune aide |
+| [Écriture au stylo](ecriture/) | Un LSTM en NumPy pur trace chaque lettre au stylo, un mouvement après l'autre. | 80 caractères, **98,3 %** lus par les juges sans aucune aide (vraies personnes : 93,5 %) |
 | [Lettres attachées](ecriture/README.md#attacher-les-lettres) | Un second réseau relie les lettres d'un mot sans lever le stylo. | groupes 1 à 4 validés sur 6 |
 | [Pensée dessinée](morpion/) | Une IA de morpion à 5 doit décider en ne regardant que son propre dessin : ce dessin dit-il vraiment ce qui décide son coup ? | recherche en cours, 6 expériences |
 | [Transformer français](gpt/) | Un petit GPT (6,8 M de paramètres) entraîné de zéro sur du français, puis affiné pour traduire une question en calcul. | pré-entraîné et affiné |
@@ -23,6 +23,21 @@ Le réseau apprend sur les gestes de 60 personnes (UJI Pen Characters), puis éc
 Quatre réseaux (minuscules, majuscules, chiffres, ponctuation) : LSTM de 160 neurones, mélange de 10 gaussiennes,
 environ 158 000 paramètres chacun. Un contrôleur peut l'aider à reposer le stylo, mais **la note officielle est toujours celle du réseau seul**,
 mesurée sur des tracés neufs.
+
+Pour savoir ce que vaut ce chiffre, les mêmes juges notent aussi de vraies écritures humaines, de personnes qu'ils n'ont jamais vues
+(`python -m ecriture.humains`) :
+
+| | Réseau seul | Vraies personnes |
+|---|---|---|
+| Minuscules | 99,6 % | 94,0 % |
+| Majuscules | 97,5 % | 88,8 % |
+| Chiffres | 98,6 % | 96,9 % |
+| Ponctuation | 97,6 % | 97,6 % |
+| **Moyenne** | **98,3 %** | **93,5 %** |
+
+Le réseau est donc aussi lisible qu'un humain soigneux. Ce n'est pas « meilleur que les humains » : il écrit toujours de la même façon,
+celle que les juges connaissent le mieux, alors que les humains varient. Il reste derrière eux sur 11 caractères, surtout `'`, `?`, `Q` et `D` :
+ce sont les prochaines cibles.
 
 ![Le réseau écrit une phrase](docs/images/ecrire.png)
 

@@ -96,6 +96,7 @@ Sous le texte écrit, la page montre le réseau au travail, point par point : ce
 | `liaisons.py` | Le réseau qui attache les lettres |
 | `ecrire.py` | La mise en page, et le choix du réseau pour chaque caractère |
 | `serveur.py`, `site/` | Le site (accueil, écrire, notes neuronales, dans le réseau, explication) et le test à l'œil |
+| `humains.py` | La note de vraies personnes avec les mêmes juges, pour comparer (`python -m ecriture.humains`) |
 | `bilan.py` | Prépare la galerie des tracés du réseau seul pour la page des notes (`python -m ecriture.bilan`) |
 | `indications.py` | Indications de forme (0 ovale, 8, o, p, x, s) : servent seulement à trier les tracés pendant l'auto-entraînement (`python -m ecriture.groupes 8 --auto 5`) |
 
