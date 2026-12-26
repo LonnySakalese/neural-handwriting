@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>neural-handwriting · live demo</title>
+<meta name="description" content="A small LSTM-MDN in pure NumPy writes your text with a pen, stroke by stroke, right in your browser.">
+<style>
+  :root { --fond: #f3f3ef; --texte: #1b1b1a; --gris: #6a6a65; --ligne: #e3e2dc; --encre: #1b3a8a; --encre-2: #2f55c0; --rouge: #b9381f;
+    --corps: "Segoe UI", system-ui, -apple-system, sans-serif; --mono: "Cascadia Mono", Consolas, ui-monospace, monospace; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 15px/1.55 var(--corps); -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 28px 20px 40px; }
+  header img { display: block; width: min(560px, 100%); height: auto; border-radius: 10px; border: 1px solid var(--ligne); }
+  header p { color: var(--gris); max-width: 680px; margin: 14px 0 0; }
+  a { color: var(--encre-2); text-underline-offset: 3px; }
+  code { font-family: var(--mono); font-size: 13px; }
+  .carte { background: #fff; border: 1px solid var(--ligne); border-radius: 10px; padding: 18px; margin-top: 22px; }
+  textarea { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #cfcdc4; border-radius: 8px; resize: vertical; min-height: 64px; }
+  .barre { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 12px 0 14px; }
+  button { font: inherit; font-weight: 600; border-radius: 8px; padding: 8px 16px; cursor: pointer; border: 1px solid #cfcdc4; background: #fff; color: var(--texte); }
+  button.plein { background: var(--encre); border-color: var(--encre); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+  label small { color: var(--gris); }
+  .feuille { position: relative; background: #fffdf8; border: 1px solid var(--ligne); border-radius: 10px; overflow: hidden; }
+  .feuille::before { content: ""; position: absolute; top: 0; bottom: 0; left: 46px; width: 2px; background: rgba(185, 56, 31, .22); }
+  .feuille canvas { display: block; width: 100%; }
+  #etat { min-height: 1.5em; margin: 10px 0 0; color: var(--gris); font-size: 14px; }
+  #etat.erreur { color: var(--rouge); }
+  footer { margin-top: 26px; color: var(--gris); font-size: 13.5px; }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="neural-handwriting.gif" width="900" height="172" alt="The network writing “neural-handwriting” with a pen">
+    <p>A small recurrent network (LSTM + mixture density network, written in pure NumPy) writes your text with a pen, one point at a time.
+      It runs in your browser: the real Python code, through <a href="https://pyodide.org">Pyodide</a>. Nothing is sent anywhere.</p>
+  </header>
+
+  <section class="carte">
+    <textarea id="texte" maxlength="300" aria-label="Text to write">Hello world!</textarea>
+    <div class="barre">
+      <button class="plein" id="ecrire" disabled>Write</button>
+      <button id="autre" disabled>Another sample</button>
+      <button id="svg" disabled>Download SVG</button>
+      <label><input type="checkbox" id="attache" checked> Join letters</label>
+      <label><input type="checkbox" id="controle"> Controller <small>(hand-written code that fixes pen placement; off = the network alone)</small></label>
+    </div>
+    <div class="feuille"><canvas id="feuille" height="160"></canvas></div>
+    <p id="etat" role="status">Loading…</p>
+  </section>
+
+  <footer>
+    <p>First visit downloads about 12 MB (Python, NumPy and the networks); after that, each text takes a second or two.</p>
+    <p>Trained on <a href="https://archive.ics.uci.edu/dataset/217/uji+pen+characters">UJI Pen Characters</a> (60 writers); letters are joined by a second network trained on BRUSH (CC BY-NC).
+      Some characters are still below the level of real people: results, failures and the experiment log are on
+      <a href="https://github.com/LonnySakalese/neural-handwriting">GitHub</a>.</p>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const UNITE = () => innerWidth < 640 ? 15 : 22;      // pixels par hauteur de « x »
+const MARGE = 2.6, HAUT = 3.2, INTERLIGNE = 4.2;
+let page = null, avance = 0, total = 0, image = 0, graine = 1;
+
+/* La feuille : lignes du cahier, puis l'encre jusqu'à `avance` (longueur de trait déjà écrite). */
+function preparer(lignes) {
+  const c = $('feuille'), e = UNITE(), d = devicePixelRatio || 1, l = c.parentElement.clientWidth;
+  const h = (Math.max(lignes, 2) * INTERLIGNE + 1.6) * e;
+  c.width = l * d; c.height = h * d; c.style.height = h + 'px';
+}
+function dessiner() {
+  const c = $('feuille'), ctx = c.getContext('2d'), e = UNITE(), d = devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
+  ctx.setTransform(d * e, 0, 0, d * e, d * e * MARGE, d * e * HAUT);
+  const l = c.width / d / e, n = Math.floor(c.height / d / e / INTERLIGNE);
+  for (let i = 0; i < n; i++) {
+    ctx.strokeStyle = '#d6e1f0'; ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(-MARGE, i * INTERLIGNE); ctx.lineTo(l, i * INTERLIGNE); ctx.stroke();
+    ctx.strokeStyle = '#eef2f8'; ctx.lineWidth = .04; ctx.beginPath(); ctx.moveTo(-MARGE, i * INTERLIGNE - 1); ctx.lineTo(l, i * INTERLIGNE - 1); ctx.stroke();
+  }
+  if (!page) return;
+  ctx.strokeStyle = '#1b2f6b'; ctx.lineWidth = .14; ctx.lineCap = ctx.lineJoin = 'round';
+  for (const t of page.traits) {
+    if (avance < t.debut) break;
+    let p = t.points;
+    if (avance < t.fin) {                                  // trait en cours
+      const k = (avance - t.debut) / (t.fin - t.debut) * (p.length - 1), i = Math.floor(k), a = p[i], b = p[Math.min(i + 1, p.length - 1)];
+      p = [...p.slice(0, i + 1), [a[0] + (b[0] - a[0]) * (k - i), a[1] + (b[1] - a[1]) * (k - i)]];
+    }
+    ctx.beginPath(); ctx.moveTo(...p[0]); p.slice(1).forEach(q => ctx.lineTo(...q));
+    if (p.length === 1) ctx.lineTo(p[0][0] + .01, p[0][1]);
+    ctx.stroke();
+  }
+}
+function afficher(p) {
+  total = 0;
+  p.traits = p.traits.map(points => {
+    const long = points.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - points[i][0], q[1] - points[i][1]), 0);
+    const debut = total + .3; total = debut + Math.max(long, .1);
+    return { points, debut, fin: total };
+  });
+  page = p; avance = 0; preparer(p.lignes);
+  cancelAnimationFrame(image);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { avance = total; return dessiner(); }
+  let avant = performance.now();
+  const pas = t => {
+    avance += Math.max(0, t - avant) / 1000 * Math.max(26, total / 12); avant = t;   // 12 s au plus
+    dessiner();
+    if (avance < total) image = requestAnimationFrame(pas);
+  };
+  image = requestAnimationFrame(pas);
+}
+
+/* Le Python tourne dans un ouvrier, à part. */
+const ouvrier = new Worker('ouvrier.js', { type: 'module' });
+const etat = (texte, erreur = false) => { $('etat').textContent = texte; $('etat').classList.toggle('erreur', erreur); };
+const boutons = actif => ['ecrire', 'autre', 'svg'].forEach(b => $(b).disabled = !actif || (b === 'svg' && !page));
+ouvrier.onmessage = ({ data }) => {
+  if (data.etat) etat(data.etat);
+  if (data.erreur) { etat('Something went wrong: ' + data.erreur, true); boutons(true); }
+  if (data.pret) ecrire();
+  if (data.page) {
+    afficher(data.page); boutons(true);
+    etat(data.page.ignores.length ? 'Not learned yet, skipped: ' + data.page.ignores.join(' ') : '');
+  }
+};
+ouvrier.onerror = ev => etat('Python could not start' + (ev.message ? ': ' + ev.message : '') + '. Try reloading the page.', true);
+function ecrire() {
+  boutons(false); etat('Writing…');
+  const largeur = Math.max(8, Math.min(60, $('feuille').parentElement.clientWidth / UNITE() - 2 * MARGE));
+  ouvrier.postMessage({ texte: $('texte').value, controle: $('controle').checked, attache: $('attache').checked, graine, largeur });
+}
+$('ecrire').onclick = ecrire;
+$('autre').onclick = () => { graine++; ecrire(); };
+$('texte').onkeydown = ev => { if (ev.key === 'Enter' && !ev.shiftKey && !$('ecrire').disabled) { ev.preventDefault(); ecrire(); } };
+
+/* L'encre en SVG, à télécharger. */
+$('svg').onclick = () => {
+  if (!page) return;
+  const pts = page.traits.flatMap(t => t.points), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs) - .5, y0 = Math.min(...ys) - .5, w = Math.max(...xs) - x0 + .5, h = Math.max(...ys) - y0 + .5;
+  const chemins = page.traits.map(t => `<path d="M${t.points.map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join(' L')}"/>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x0} ${y0} ${w} ${h}" width="${w * 40}" height="${h * 40}"><g fill="none" stroke="#1b2f6b" stroke-width=".14" stroke-linecap="round" stroke-linejoin="round">${chemins}</g></svg>`;
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), download: 'handwriting.svg' });
+  a.click(); URL.revokeObjectURL(a.href);
+};
+addEventListener('resize', () => { if (page) { preparer(page.lignes); dessiner(); } });
+preparer(2); dessiner();
+</script>
+</body>
+</html>

@@ -9,3 +9,6 @@ ecriture/modeles/essais/
 
 # morpion : fichiers temporaires des entraînements (les direct_*.json, eux, gardent les résultats affichés par le site)
 morpion/modeles/*.tmp
+
+# démo construite (python demo/construire.py)
+_site/

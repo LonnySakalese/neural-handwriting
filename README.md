@@ -2,6 +2,10 @@
 
 **English** | [Français](README.fr.md)
 
+![The network writing “neural-handwriting” with a pen](docs/images/neural-handwriting.gif)
+
+**[Try it in your browser →](https://lonnysakalese.github.io/neural-handwriting/)** Type a text and the network writes it, with nothing to install.
+
 **Neural networks that express themselves in strokes: they write with a pen, and they draw their reasoning.**
 
 Everything is built by hand and runs locally on a plain CPU. No large pretrained model: every network is written, trained and
@@ -78,6 +82,10 @@ Python 3.11 or later, on Windows, macOS or Linux.
 The lab opens at http://127.0.0.1:8766 (on Windows: double-click `Lancer.bat`).
 The handwriting data downloads itself on the first training run.
 
+    python -m ecriture.animer "Hello world!" hello.gif     # a GIF of the network writing your text
+
+The GIF above was made this way (network alone, letters joined, `--graine 3`). The live demo (`demo/`) runs the same Python code in the browser with Pyodide.
+
     python -m pytest            # all tests
 
 Each project explains its own commands in its README.
@@ -95,6 +103,7 @@ Each project explains its own commands in its README.
     morpion/         drawn reasoning: engine, baseline, drawing stages, metrics
     reports/         literature review on drawn reasoning and AI faithfulness
     research_notes/  notes behind that review, source by source
+    demo/            live demo: the same Python code, run in the browser (published on GitHub Pages)
     docs/            log book and README images
     tests/           tests
 

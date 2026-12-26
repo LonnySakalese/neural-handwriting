@@ -2,6 +2,10 @@
 
 [English](README.md) | **Français**
 
+![Le réseau écrit « neural-handwriting » au stylo](docs/images/neural-handwriting.gif)
+
+**[L'essayer dans le navigateur →](https://lonnysakalese.github.io/neural-handwriting/)** On tape un texte et le réseau l'écrit, sans rien installer.
+
 **Des réseaux de neurones qui s'expriment par des traits : ils écrivent au stylo, et dessinent leur raisonnement.**
 
 Tout est construit à la main et tourne en local sur un simple processeur. Pas de modèle géant téléchargé : chaque réseau est écrit,
@@ -79,6 +83,10 @@ Python 3.11 ou plus, sous Windows, macOS ou Linux.
 Le labo s'ouvre sur http://127.0.0.1:8766 (sous Windows : double-cliquer sur `Lancer.bat`).
 Les données d'écriture se téléchargent seules au premier entraînement.
 
+    python -m ecriture.animer "Bonjour !" bonjour.gif     # un GIF du réseau qui écrit ton texte
+
+Le GIF du haut est fait ainsi (réseau seul, lettres attachées, `--graine 3`). La démo en ligne (`demo/`) fait tourner le même code Python dans le navigateur, avec Pyodide.
+
     python -m pytest            # tous les tests
 
 Chaque projet explique ses propres commandes dans son README.
@@ -96,6 +104,7 @@ Chaque projet explique ses propres commandes dans son README.
     morpion/         pensée dessinée : moteur, témoin, paliers de dessin, mesures
     reports/         revue de littérature sur la pensée dessinée et la fidélité des IA
     research_notes/  notes de cette revue, source par source
+    demo/            démo en ligne : le même code Python, lancé dans le navigateur (publiée sur GitHub Pages)
     docs/            journal de bord et images du README
     tests/           tests
 

@@ -2,5 +2,7 @@
 numpy>=1.26
 # Paliers de dessin du morpion
 torch>=2.2
+# GIF du réseau qui écrit (python -m ecriture.animer)
+pillow>=10
 # Tests
 pytest>=7
