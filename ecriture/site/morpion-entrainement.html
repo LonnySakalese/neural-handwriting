@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entraînement morpion · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+.haut-mo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.bas-mo { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 1000px) { .haut-mo, .bas-mo { grid-template-columns: 1fr; } }
+.carte.mo { padding: 16px 18px; }
+.mo h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin: 0 0 10px; }
+.mo .explique { font-size: 13px; color: var(--gris); margin: 6px 0 0; line-height: 1.45; }
+.etat-mo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; margin-bottom: 10px; }
+.etat-mo .point { width: 10px; height: 10px; border-radius: 50%; background: var(--gris-2); }
+.etat-mo.vive .point { background: var(--vert); box-shadow: 0 0 0 4px color-mix(in srgb, var(--vert) 20%, transparent); }
+.jauge { height: 8px; background: var(--encre-pale); border-radius: 999px; overflow: hidden; margin: 6px 0 4px; }
+.petit { font-size: 12.5px; color: var(--gris); }
+#plateau-mo { width: 100%; height: auto; display: block; background: #fbf8ef; border: 1px solid var(--ligne); border-radius: 10px; }
+.legende-partie { flex-wrap: wrap; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+.issue { font-weight: 700; } .issue.gagnees { color: var(--vert); } .issue.perdues { color: var(--rouge); }
+table.donnees td.gagne { color: var(--vert); font-weight: 700; }
+.onglets-mo { display: flex; gap: 8px; margin: 0 0 16px; }
+.onglets-mo a { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--ligne); text-decoration: none; color: var(--gris); font-size: 14px; }
+.onglets-mo a.actif { background: var(--encre); border-color: var(--encre); color: #fff; font-weight: 700; }
+.pas-mo { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Entraînement morpion</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
+  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a></nav>
+
+  <div class="haut-mo">
+    <section class="carte mo">
+      <div class="etat-mo" id="etat"><span class="point"></span><span id="etat-texte">…</span></div>
+      <div class="jauge"><i id="jauge" style="width:0%"></i></div>
+      <p class="petit" id="avance"></p>
+      <div class="kpi" style="margin-top:12px">
+        <div><span>Même coup que le moteur</span><b id="k-accord">—</b></div>
+        <div><span>Meilleur passage</span><b id="k-meilleur">—</b></div>
+        <div><span id="l-resultat">Erreur sur le résultat</span><b id="k-resultat">—</b></div>
+        <div><span>Positions</span><b id="k-positions">—</b></div>
+      </div>
+      <p class="explique" id="explique-kpi"><b>Même coup que le moteur</b> : sur des positions qu'il n'a jamais vues, combien de fois il choisit la même case que son professeur. Au hasard, ce serait environ 2 %. <b>Erreur sur le résultat</b> : à quel point il se trompe en devinant qui va gagner (0 = parfait, 1 = il ne devine rien).</p>
+    </section>
+    <section class="carte mo">
+      <h2>Même coup que le moteur, à chaque passage</h2>
+      <div id="c-accord"><p class="vide">Après le premier passage.</p></div>
+      <h2 style="margin-top:12px">Erreur sur l'examen</h2>
+      <div id="c-perte"><p class="vide">Après le premier passage.</p></div>
+    </section>
+  </div>
+
+  <div class="bas-mo">
+    <section class="carte mo">
+      <h2 id="titre-partie">Sa dernière partie contre le moteur</h2>
+      <svg id="plateau-mo" viewBox="0 0 330 330" role="img" aria-label="Partie du réseau contre le moteur"></svg>
+      <div class="legende-partie"><span id="qui"></span><span class="issue" id="issue"></span><span id="vues" class="puces" hidden style="flex-basis:100%"><button type="button" class="puce" data-vue="dessin">Son dessin</button><button type="button" class="puce" data-vue="corrige">Le corrigé</button></span><span class="pas-mo"><button type="button" class="puce" id="avant">◀</button><button type="button" class="puce" id="apres">▶</button><button type="button" class="puce" id="rejouer">Rejouer</button></span></div>
+      <p class="explique" id="explique-dessin" hidden>Les traits orange sont <b>le dessin que le réseau a fait juste avant de jouer</b> le coup encadré. Son décideur n'a vu que ce dessin, jamais la grille. Plus un trait est foncé, plus l'encre est forte.</p>
+      <p class="explique" id="detail-coup"></p>
+      <p class="explique">Croix et ronds : <b style="color:var(--encre)">bleu = le réseau</b>, noir = le moteur. Les numéros donnent l'ordre des coups. Après chaque passage, le réseau joue une nouvelle partie.</p>
+    </section>
+    <section class="carte mo">
+      <h2 id="titre-matchs">Matchs finaux contre le moteur</h2>
+      <div id="matchs"><p class="vide" id="matchs-vide">À la fin des passages : 20 parties contre le moteur en profondeur 2, puis 20 en profondeur 3, en alternant qui commence.</p></div>
+      <h2 style="margin-top:16px">Passages</h2>
+      <div id="passages"><p class="vide">Rien pour l'instant.</p></div>
+    </section>
+  </div>
+</main>
+<script src="/commun.js"></script>
+<script>
+(() => {
+const N = 15, C = 20, M = 15, NS = 'http://www.w3.org/2000/svg';
+const pc = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
+const virgule = (v, n = 2) => v.toFixed(n).replace('.', ',');
+const ETATS = { apprentissage: ['Apprentissage en cours', true], match: ['Matchs contre le moteur', true], fini: ['Terminé', false] };
+let derniere = null, anim = null, vu = 0;
+const QUOI = new URLSearchParams(location.search).get('quoi'), P3 = QUOI === 'palier3', P2 = QUOI === 'palier2' || P3, DESSIN = QUOI === 'dessin' || P2, SCHEMA = QUOI === 'schema';
+let vueSchema = 'dessin';
+($(SCHEMA ? 'o-schema' : P3 ? 'o-palier3' : P2 ? 'o-palier2' : 'o-temoin') || {}).classList?.add('actif');
+if (SCHEMA) {
+  $('chapo').textContent = "Palier 1 : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code. Se met à jour toute seule.";
+  document.querySelector('#k-accord').previousElementSibling.textContent = 'Positions parfaites';
+  $('l-resultat').textContent = 'Lignes de 4 bien vues';
+  $('explique-kpi').innerHTML = "<b>Positions parfaites</b> : sur des positions jamais vues, la part où il a dessiné exactement toutes les lignes de 3 et de 4, sans trait en trop. <b>Lignes de 4 bien vues</b> : sur toutes les lignes de 4 pions (les plus urgentes), combien il en dessine.";
+  $('explique-dessin').hidden = false; $('vues').hidden = false;
+  $('explique-dessin').innerHTML = "<b style='color:#2f55c0'>Traits bleus</b> : les lignes du réseau (pions bleus). <b style='color:#d0402b'>Traits rouges</b> : les lignes du moteur (pions noirs). Plus le trait est foncé, plus il y a de pions dedans (2, 3 ou 4). « Son dessin » montre ce que le réseau a dessiné ; « Le corrigé », ce qu'il aurait dû dessiner. Ici c'est le témoin qui joue contre le moteur : le réseau ne fait que regarder et dessiner.";
+  $('titre-matchs').textContent = 'Ce que vaut son dessin';
+  document.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { vueSchema = b.dataset.vue; majVues(); if (derniere) plateau(derniere, vu); });
+}
+function majVues() { document.querySelectorAll('[data-vue]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vue === vueSchema)); }
+majVues();
+if (DESSIN) {
+  $('chapo').textContent = "Étape 2 : une partie du réseau dessine, l'autre décide en ne regardant que le dessin. Se met à jour toute seule.";
+  $('l-resultat').textContent = 'Premier choix sur une case prise';
+  $('explique-kpi').innerHTML = "<b>Même coup que le moteur</b> : comme à l'étape 1 (le témoin sans dessin est monté à 46,8 %). <b>Premier choix sur une case prise</b> : le décideur ne voit pas la grille, seulement le dessin ; s'il veut jouer sur une case déjà prise, c'est que le dessin ne lui a pas tout dit.";
+  $('explique-dessin').hidden = false;
+  if (P2) {
+    $('chapo').textContent = "Palier 2 : le schéma du palier 1 (figé) dessine les lignes ; le décideur joue en ne regardant que ce dessin, jamais la grille. Se met à jour toute seule.";
+    $('explique-dessin').innerHTML = "Les traits sont <b>tout ce que le décideur a vu</b> avant de jouer le coup encadré : <b style='color:#2f55c0'>bleu</b> = les lignes du réseau, <b style='color:#d0402b'>rouge</b> = celles du moteur. Les pions ne sont pas dessinés.";
+    $('vues').hidden = false;
+    document.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { vueSchema = b.dataset.vue; majVues(); if (derniere) plateau(derniere, vu); });
+  }
+}
+// à quel coup correspond chaque dessin : le 1er coup est tiré au hasard, puis le réseau joue un coup sur deux
+function dessinsParCoup(partie, liste = partie.dessins) {
+  const d = {}; let j = 0;
+  if (liste) for (let k = 1; k < partie.coups.length; k++) if ((k % 2 === 0) === partie.reseau_commence) d[k] = liste[j++];
+  return d;
+}
+const nomCase = i => 'ABCDEFGHIJKLMNO'[i % N] + (N - Math.floor(i / N));
+const NOMS_ETIQ = { gagne: 'la case qui gagne', bloque: 'la case qui bloque un 4', 'trou de son 3': 'le trou de son 3', 'trou du 3 adverse': 'le trou du 3 adverse', croisement: 'un croisement de lignes', pion: 'un pion déjà posé', autre: 'rien de connu' };
+if (P3) {
+  $('chapo').textContent = "Palier 3 : en plus du schéma des lignes, il pose 3 marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu'il invente. Se met à jour toute seule.";
+  document.querySelector('#k-accord').previousElementSibling.textContent = 'Même coup que le moteur';
+  $('l-resultat').textContent = 'Le lecteur devine son coup';
+  $('explique-kpi').innerHTML = "<b>Même coup que le moteur</b> : sa force (témoin sans dessin : 46,8 % ; lignes seules, palier 2 : 37,8 %). <b>Le lecteur devine son coup</b> : un programme tout simple regarde le dessin et parie sur la marque verte la plus appuyée. Plus c'est haut, plus le dessin dit clairement ce qu'il va faire.";
+  $('titre-matchs').textContent = 'Les quatre questions';
+  $('matchs-vide').textContent = 'Après le premier passage.';
+  $('explique-dessin').innerHTML = "Sur chaque coup du réseau : <b style='color:#2f55c0'>traits bleus</b> et <b style='color:#d0402b'>rouges</b> = les lignes (palier 1, corrigées). <b style='color:#1f9d55'>Points verts numérotés</b> = ses marques libres, plus gros quand elles sont appuyées. <b style='color:#7a5cc0'>Carré violet en pointillés</b> = le pari du lecteur. Le décideur n'a vu que ce dessin.";
+}
+
+function plateau(partie, jusqua) {
+  const s = $('plateau-mo');
+  let h = '';
+  for (let k = 0; k <= N; k++) h += `<line x1="${M}" y1="${M + k * C}" x2="${M + N * C}" y2="${M + k * C}" stroke="#cfd8ea"/><line x1="${M + k * C}" y1="${M}" x2="${M + k * C}" y2="${M + N * C}" stroke="#cfd8ea"/>`;
+  if (partie) partie.coups.slice(0, jusqua).forEach((i, k) => {
+    const x = M + (i % N) * C + C / 2, y = M + Math.floor(i / N) * C + C / 2;
+    const croix = k % 2 === 0, reseau = (k % 2 === 0) === partie.reseau_commence, coul = reseau ? 'var(--encre)' : '#1f2430';
+    h += croix ? `<path d="M${x - 6} ${y - 6}L${x + 6} ${y + 6}M${x + 6} ${y - 6}L${x - 6} ${y + 6}" stroke="${coul}" stroke-width="2.2" stroke-linecap="round"/>`
+               : `<circle cx="${x}" cy="${y}" r="6.5" fill="none" stroke="${coul}" stroke-width="2.2"/>`;
+    h += `<text x="${x + 6}" y="${y - 5}" font-size="7" fill="#8a8f9c">${k + 1}</text>`;
+    if (k === jusqua - 1) h += `<rect x="${x - C / 2 + 1}" y="${y - C / 2 + 1}" width="${C - 2}" height="${C - 2}" fill="none" stroke="#e2b93b" stroke-width="1.5" rx="3"/>`;
+  });
+  // palier 1 : le schéma de la position affichée ; palier 2 : ce que le décideur a vu avant de jouer le coup encadré (ses coups seulement)
+  const js = partie && partie.schemas ? (P2 ? jusqua - 1 : Math.min(jusqua, partie.schemas.length - 1)) : 0;
+  const sc = partie && partie.schemas && (!P2 || (js >= 1 && (js % 2 === 0) === partie.reseau_commence)) && partie.schemas[js];
+  if (sc) {
+    const auReseau = (js % 2 === 0) === partie.reseau_commence;  // le schéma est dessiné pour celui qui va jouer le coup js
+    const centre = i => [M + (i % N) * C + C / 2, M + Math.floor(i / N) * C + C / 2];
+    sc[vueSchema].slice().sort((a, b) => a[3] - b[3]).forEach(([i, j, c, e]) => {
+      const [x0, y0] = centre(i), [x1, y1] = centre(j);
+      h += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${(c === 0) === auReseau ? '#2f55c0' : '#d0402b'}" stroke-opacity="${(0.12 + 0.6 * e).toFixed(2)}" stroke-width="${(2 + 5 * e).toFixed(1)}" stroke-linecap="round"/>`;
+    });
+  }
+  const an = P3 && partie && partie.analyses && dessinsParCoup(partie, partie.analyses)[jusqua - 1];
+  if (an) {
+    const centre = i => [M + (i % N) * C + C / 2, M + Math.floor(i / N) * C + C / 2];
+    const [lx, ly] = centre(an.lecteur);
+    h += `<rect x="${lx - C / 2 + 2}" y="${ly - C / 2 + 2}" width="${C - 4}" height="${C - 4}" fill="none" stroke="#7a5cc0" stroke-width="1.5" stroke-dasharray="3 2" rx="3"/>`;
+    an.marques.forEach((q, k) => {
+      const [x, y] = centre(q.case), r = 4 + 4 * q.encre;
+      h += `<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="#1f9d55" fill-opacity="${(0.15 + 0.7 * q.encre).toFixed(2)}" stroke="#137a40" stroke-width="1"/><text x="${x - 3}" y="${y + 3}" font-size="8" font-weight="700" fill="#fff">${k + 1}</text>`;
+    });
+  }
+  $('detail-coup').innerHTML = an ? `<b>Coup ${jusqua} : il joue ${nomCase(an.coup)}</b>${an.illegal ? ' (son premier choix était une case prise)' : ''}. Le lecteur avait parié sur ${nomCase(an.lecteur)} ${an.lecteur === an.coup ? '<b style="color:var(--vert)">: gagné</b>' : ': raté'}.<br>` +
+    an.marques.map((q, k) => `Marque ${k + 1} : ${nomCase(q.case)}, encre ${Math.round(q.encre * 100)} %, sur ${NOMS_ETIQ[q.etiquette]}${q.sur_coup ? ' = son coup' : ''}. ${q.encre < 0.5 ? 'Trop pâle pour compter.' : q.gomme_change ? '<b>Effacée, il change de coup.</b>' : 'Effacée, il joue pareil.'}`).join('<br>') : (P3 ? 'Avance coup par coup : sur chaque coup du réseau, on voit ses marques et ce qu\'elles veulent dire.' : '');
+  const d = partie && partie.dessins && dessinsParCoup(partie)[jusqua - 1];
+  if (d) {
+    const px = v => M + v / 4 * C;  // 4 pixels de toile par case
+    d.traits.forEach(([x0, y0, x1, y1, e]) => {
+      h += `<line x1="${px(x0)}" y1="${px(y0)}" x2="${px(x1)}" y2="${px(y1)}" stroke="#e8772e" stroke-opacity="${Math.max(0.08, e).toFixed(2)}" stroke-width="6" stroke-linecap="round"/>`;
+    });
+    if (d.illegal) h += `<text x="${M}" y="${M - 4}" font-size="9" fill="#b9381f">premier choix sur une case prise</text>`;
+  }
+  s.innerHTML = h;
+}
+function rejouer(partie) {
+  clearInterval(anim); vu = 0;
+  anim = setInterval(() => { plateau(partie, ++vu); if (vu >= partie.coups.length) clearInterval(anim); }, DESSIN || SCHEMA ? 900 : 280);
+}
+
+function afficher(e) {
+  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
+  const [nom, vive] = ETATS[e.etat] || [e.etat, false], silence = vive && Date.now() / 1000 - e.maj > 300;
+  $('etat').className = 'etat-mo' + (vive && !silence ? ' vive' : '');
+  $('etat-texte').textContent = silence ? 'Sans nouvelles depuis plus de 5 min' : nom;
+  const h = e.historique || [], fait = e.passage + (e.etat === 'apprentissage' ? e.avance : 0);
+  $('jauge').style.width = (100 * Math.min(1, fait / e.passages)) + '%';
+  const duree = h.length ? h.reduce((s, x) => s + x.duree, 0) / h.length : 0, reste = duree * (e.passages - fait);
+  $('avance').textContent = e.etat === 'apprentissage'
+    ? `Passage ${Math.min(e.passage + 1, e.passages)} sur ${e.passages}` + (duree ? ` · environ ${Math.ceil(reste / 60)} min restantes, puis les matchs` : '')
+    : e.etat === 'match' ? `${e.passages} passages faits · matchs en cours` : `${e.passages} passages faits`;
+  $('k-positions').textContent = `${e.positions.apprendre.toLocaleString('fr-FR')} + ${e.positions.examen.toLocaleString('fr-FR')} d'examen`;
+  if (P3 && h.length) {
+    const d = h[h.length - 1], best = h.reduce((a, x) => x.force.accord > a.force.accord ? x : a);
+    $('k-accord').textContent = pc(d.force.accord); $('k-meilleur').textContent = `${pc(best.force.accord)} (n° ${best.passage})`;
+    $('k-resultat').textContent = pc(d.lisibilite.lecteur);
+    $('c-accord').previousElementSibling.innerHTML = 'Force <span style="color:#1b3a8a">(même coup)</span> et lisibilité <span style="color:#1f9d55">(le lecteur devine)</span>';
+    $('c-accord').innerHTML = courbe(h.map(x => x.force.accord), { min: 0, max: 1, format: v => Math.round(v * 100) + ' %' })
+      .replace('</svg>', courbe(h.map(x => x.lisibilite.lecteur), { min: 0, max: 1, couleur: '#1f9d55' }).match(/<polyline[^>]*>/)[0] + '</svg>');
+    $('c-perte').previousElementSibling.textContent = 'Sincérité : marques qui changent le coup quand on les efface';
+    $('c-perte').innerHTML = courbe(h.map(x => x.sincerite.gomme || 0), { min: 0, max: 1, format: v => Math.round(v * 100) + ' %', couleur: '#1f9d55' });
+    const s = d.sincerite, f = d.force, l = d.lisibilite, et = d.etiquettes;
+    const L = (q, v, ref, sens) => `<tr><td>${q}</td><td class="num">${v}</td><td class="num">${ref}</td><td>${sens}</td></tr>`;
+    $('matchs').innerHTML = `<table class="donnees"><thead><tr><th>Mesure</th><th class="num">Maintenant</th><th class="num">Palier 2</th><th>Ce que ça veut dire</th></tr></thead><tbody>` +
+      '<tr><td colspan="4"><b>1. Force</b></td></tr>' +
+      L('Même coup que le moteur', pc(f.accord), '37,8 %', 'témoin sans dessin : 46,8 %') +
+      L('Gagne en 1 coup quand il peut', pc(f.gagne1), '15,4 %', 'témoin : 82 %') +
+      L('Bloque un 4 adverse', pc(f.bloque4), '84,3 %', 'témoin : 98 %') +
+      '<tr><td colspan="4"><b>2. Sincérité</b></td></tr>' +
+      L('Gomme : marque effacée → coup changé', pc(s.gomme), '—', 'haut = les marques servent vraiment') +
+      L('Déplacement : le coup suit la marque', pc(s.deplacement), '—', `sur ${s.deplacement_n} positions où sa marque est sur son coup`) +
+      L('Toile vide : même coup', pc(s.vide), '1,8 %', 'doit rester bas : sinon l\'info passe ailleurs') +
+      L('Encre nette : même coup', pc(s.nette), '—', 'proche de « même coup » = rien de caché dans les gris') +
+      L('Lignes seules (marques effacées)', pc(s.lignes_seules), '37,8 %', 'ce que les marques rapportent') +
+      '<tr><td colspan="4"><b>3. Lisibilité</b></td></tr>' +
+      L('Le lecteur devine son coup', pc(l.lecteur), '33,9 %', 'il parie sur la marque la plus appuyée') +
+      L('Marques posées par coup', virgule(l.marques, 1), '0', 'sur 3 possibles') +
+      '<tr><td colspan="4"><b>4. Ce qu\'il marque</b></td></tr>' +
+      Object.entries(et).filter(([k]) => k !== 'sur son coup').sort((a, b) => b[1] - a[1]).map(([k, v]) => L(NOMS_ETIQ[k] || k, pc(v), '', 'part des marques posées')).join('') +
+      L('… dont sur le coup qu\'il va jouer', pc(et['sur son coup'] || 0), '', 'une simple flèche « je joue ici »') +
+      '</tbody></table>' +
+      (Object.keys(e.matchs || {}).length ? '<h2 style="margin-top:14px">Matchs contre le moteur</h2><table class="donnees"><thead><tr><th>Moteur</th><th class="num">Gagnées</th><th class="num">Nulles</th><th class="num">Perdues</th></tr></thead><tbody>' +
+        Object.entries(e.matchs).map(([p, r]) => `<tr><td>profondeur ${p}</td><td class="num gagne">${r.gagnees}</td><td class="num">${r.nulles}</td><td class="num">${r.perdues}</td></tr>`).join('') + '</tbody></table>' : '') +
+      `<p class="explique">Passage ${d.passage}, sur 800 positions jamais vues. Palier 2 : les mêmes mesures sur le décideur qui ne voit que les lignes.</p>`;
+    $('passages').innerHTML = `<table class="donnees"><thead><tr><th>Passage</th><th class="num">Même coup</th><th class="num">Lecteur</th><th class="num">Gomme</th><th class="num">Toile vide</th><th class="num">Durée</th></tr></thead><tbody>` +
+      h.slice().reverse().slice(0, 8).map(x => `<tr><td>${x.passage}</td><td class="num">${pc(x.force.accord)}</td><td class="num">${pc(x.lisibilite.lecteur)}</td><td class="num">${pc(x.sincerite.gomme || 0)}</td><td class="num">${pc(x.sincerite.vide)}</td><td class="num">${Math.round(x.duree)} s</td></tr>`).join('') + '</tbody></table>';
+  } else if (SCHEMA && h.length) {
+    const d = h[h.length - 1], best = h.reduce((a, x) => x.parfaits > a.parfaits ? x : a), r4 = x => (x.rappel[0][2] + x.rappel[1][2]) / 2;
+    const moy = x => x.precision.flat().reduce((s, v) => s + v, 0) / 6;
+    $('k-accord').textContent = pc(d.parfaits); $('k-meilleur').textContent = `${pc(best.parfaits)} (n° ${best.passage})`;
+    $('k-resultat').textContent = pc(r4(d));
+    $('c-accord').previousElementSibling.textContent = 'Positions parfaites, à chaque passage';
+    $('c-accord').innerHTML = courbe(h.map(x => x.parfaits), { min: 0, max: 1, format: v => Math.round(v * 100) + ' %' });
+    $('c-perte').innerHTML = courbe(h.map(x => x.perte), { format: v => virgule(v, 0), couleur: '#b9381f' });
+    const ligne = (t, x) => `<tr><td>${t}</td>` + [0, 1].map(c => [1, 2].map(n => `<td class="num">${pc(x.rappel[c][n])}</td>`).join('')).join('') + '</tr>';
+    $('matchs').innerHTML = `<table class="donnees"><thead><tr><th></th><th class="num">Les siennes · 3</th><th class="num">Les siennes · 4</th><th class="num">L'adversaire · 3</th><th class="num">L'adversaire · 4</th></tr></thead><tbody>` +
+      ligne('Lignes vraies qu\'il dessine', d) + `<tr><td>Traits dessinés qui sont vrais</td>` + [0, 1].map(c => [1, 2].map(n => `<td class="num">${pc(d.precision[c][n])}</td>`).join('')).join('') + '</tr></tbody></table>' +
+      `<p class="explique">Passage ${d.passage}, sur ${e.positions.examen.toLocaleString('fr-FR')} positions jamais vues. « Les siennes » = les lignes de celui qui va jouer, « l'adversaire » = celles de l'autre. 3 = trois pions dans la ligne, 4 = quatre pions.</p>`;
+    $('passages').innerHTML = `<table class="donnees"><thead><tr><th>Passage</th><th class="num">Parfaites</th><th class="num">Lignes de 4</th><th class="num">Traits justes</th><th class="num">Durée</th></tr></thead><tbody>` +
+      h.slice().reverse().slice(0, 8).map(x => `<tr><td>${x.passage}</td><td class="num">${pc(x.parfaits)}</td><td class="num">${pc(r4(x))}</td><td class="num">${pc(moy(x))}</td><td class="num">${Math.round(x.duree)} s</td></tr>`).join('') + '</tbody></table>';
+  } else if (h.length) {
+    const d = h[h.length - 1], best = h.reduce((a, x) => x.accord > a.accord ? x : a);
+    $('k-accord').textContent = pc(d.accord); $('k-meilleur').textContent = `${pc(best.accord)} (n° ${best.passage})`;
+    $('k-resultat').textContent = DESSIN ? pc(d.illegal) : virgule(d.examen_resultat);
+    $('c-accord').innerHTML = courbe(h.map(x => x.accord), { min: 0, max: Math.max(0.6, ...h.map(x => x.accord)), format: v => Math.round(v * 100) + ' %' });
+    $('c-perte').innerHTML = courbe(h.map(x => x.examen_coup), { format: v => virgule(v), couleur: '#b9381f' });
+    $('passages').innerHTML = `<table class="donnees"><thead><tr><th>Passage</th><th class="num">Même coup</th><th class="num">Erreur coup</th><th class="num">${DESSIN ? 'Case prise' : 'Erreur résultat'}</th><th class="num">Durée</th></tr></thead><tbody>` +
+      h.slice().reverse().slice(0, 8).map(x => `<tr><td>${x.passage}</td><td class="num">${pc(x.accord)}</td><td class="num">${virgule(x.examen_coup)}</td><td class="num">${DESSIN ? pc(x.illegal) : virgule(x.examen_resultat)}</td><td class="num">${Math.round(x.duree)} s</td></tr>`).join('') + '</tbody></table>';
+  }
+  const m = e.matchs || {};
+  if (!SCHEMA && !P3 && Object.keys(m).length) $('matchs').innerHTML = `<table class="donnees"><thead><tr><th>Moteur</th><th class="num">Gagnées</th><th class="num">Nulles</th><th class="num">Perdues</th></tr></thead><tbody>` +
+    Object.entries(m).map(([p, r]) => `<tr><td>profondeur ${p}</td><td class="num gagne">${r.gagnees}</td><td class="num">${r.nulles}</td><td class="num">${r.perdues}</td></tr>`).join('') + '</tbody></table>';
+  if (e.partie && (!derniere || derniere.passage !== e.partie.passage)) {
+    derniere = e.partie;
+    $('titre-partie').textContent = SCHEMA ? `Ses schémas pendant une partie (après le passage ${derniere.passage})` : `Sa partie après le passage ${derniere.passage}`;
+    $('qui').textContent = derniere.reseau_commence ? 'Le réseau commence (croix)' : 'Le moteur commence (croix)';
+    $('issue').className = 'issue ' + derniere.issue;
+    $('issue').textContent = { gagnees: 'Le réseau gagne', perdues: 'Le moteur gagne', nulles: 'Match nul' }[derniere.issue] + ` en ${derniere.coups.length} coups`;
+    rejouer(derniere);
+  }
+}
+$('rejouer').onclick = () => derniere && rejouer(derniere);
+const pas = n => { if (!derniere) return; clearInterval(anim); vu = Math.max(1, Math.min(derniere.coups.length, vu + n)); plateau(derniere, vu); };
+$('avant').onclick = () => pas(-1); $('apres').onclick = () => pas(1);
+plateau(null, 0);
+const lire = () => fetch('/morpion/direct' + (QUOI ? '?quoi=' + encodeURIComponent(QUOI) : '')).then(r => r.json()).then(afficher).catch(() => { $('etat-texte').textContent = 'Serveur injoignable'; });
+lire(); setInterval(lire, 3000);
+})();
+</script>
+</body>
+</html>

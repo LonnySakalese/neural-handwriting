@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morpion à 5 · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+:root { --main: 'Ink Free', 'Segoe Print', 'Comic Sans MS', cursive; --stylo: #2346c8; --stylo-rouge: #c4382a; --encre-noire: #1f2430; }
+.jeu { display: grid; grid-template-columns: minmax(0, 600px) minmax(260px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 980px) { .jeu { grid-template-columns: 1fr; } }
+.papier { background-color: #fbf8ef; border: 1px solid var(--ligne); border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.06); padding: 10px; }
+#grille { width: 100%; height: auto; display: block; cursor: pointer; user-select: none; }
+#grille .manuscrit { font-family: var(--main); }
+.dessin { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.carte.reflexion { padding: 16px 18px; }
+.reflexion h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin: 0 0 8px; }
+.note-main { font-family: var(--main); color: var(--stylo); font-size: 26px; line-height: 1.25; min-height: 66px; margin: 0 0 10px; }
+.candidats { list-style: none; margin: 0 0 10px; padding: 0; font-family: var(--main); font-size: 18px; }
+.candidats li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px dashed #dcdfe8; color: var(--stylo); }
+.candidats li.crainte { color: var(--stylo-rouge); }
+.stats-pensee { font-size: 12.5px; color: var(--gris); margin: 0 0 14px; }
+.statut-partie { font-weight: 700; margin: 0 0 12px; }
+.commandes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.commandes label { font-size: 13px; color: var(--gris); display: flex; gap: 6px; align-items: center; }
+.encart { font-size: 13px; line-height: 1.5; color: var(--gris); border-top: 1px solid var(--ligne); padding-top: 12px; margin: 0; }
+.legende { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; margin: 0 0 12px; }
+.legende span { display: inline-flex; align-items: center; gap: 6px; }
+.legende i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+</style>
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Morpion à 5</h1><p class="chapo">Comme le morpion à 3, mais il faut aligner 5. Démo sans réseau : un moteur classique gribouille ce qu'il pense avant de jouer.</p></div>
+  <div class="jeu">
+    <div class="papier"><svg id="grille" viewBox="0 0 566 566" role="img" aria-label="Grille de morpion"></svg></div>
+    <section class="carte reflexion">
+      <p class="statut-partie" id="statut">À toi : tu as les croix.</p>
+      <h2>Sa réflexion</h2>
+      <p class="note-main" id="note">…</p>
+      <ol class="candidats" id="candidats"></ol>
+      <p class="stats-pensee" id="stats"></p>
+      <div class="legende">
+        <span><i style="background:var(--stylo)"></i>ses idées et sa ligne</span>
+        <span><i style="background:var(--stylo-rouge)"></i>tes menaces, ce qu'il craint</span>
+      </div>
+      <div class="commandes">
+        <button type="button" class="puce" id="nouvelle">Nouvelle partie</button>
+        <button type="button" class="puce" id="annuler">Annuler mon coup</button>
+        <label>Qui commence <select id="premier"><option value="toi" selected>toi</option><option value="lui">lui</option></select></label>
+        <label>Profondeur <select id="profondeur"><option value="2">2 (facile)</option><option value="3">3</option><option value="4" selected>4 (fort)</option></select></label>
+        <label><input type="checkbox" id="montrer" checked> Montrer sa pensée</label>
+      </div>
+      <p class="encart">Ici, aucun réseau : le moteur compte, pour chaque groupe de 5 cases alignées, combien de croix ou de ronds il contient, puis regarde quelques coups à l'avance. Ce qu'il dessine est ce qu'il a vraiment calculé : ses 3 meilleures cases, gribouillées (1 = son choix), la ligne qu'il construit, tes alignements qu'il juge dangereux et ta meilleure réponse selon lui. Les traits imitent un stylo avec du code ; plus tard, c'est le réseau d'écriture qui les tracera.</p>
+    </section>
+  </div>
+</main>
+<script src="/commun.js"></script>
+<script>
+(() => {
+// ---------- Règles ----------
+const N = 15, VIDE = 0, TOI = 1, LUI = 2, GAGNE = 1e7;
+const autre = p => 3 - p;
+const DIRS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+const FENETRES = [], PAR_CASE = Array.from({ length: N * N }, () => []);
+for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of DIRS) {
+  const r4 = r + 4 * dr, c4 = c + 4 * dc;
+  if (r4 < 0 || r4 >= N || c4 < 0 || c4 >= N) continue;
+  const w = Array.from({ length: 5 }, (_, k) => (r + k * dr) * N + c + k * dc);
+  FENETRES.push(w); for (const i of w) PAR_CASE[i].push(w);
+}
+const compte = (b, w, p) => { let n = 0, o = 0; for (const i of w) { if (b[i] === p) n++; else if (b[i]) o++; } return [n, o]; };
+function cinq(b, i) { for (const w of PAR_CASE[i]) if (w.every(j => b[j] === b[i])) return w; return null; }
+
+// ---------- Ce qu'il sait (écrit à la main, sans apprentissage) ----------
+const VAL = [0, 1, 12, 150, 2000, GAGNE];
+function gain(b, i, p) {  // ce que vaut la case i pour p
+  let g = 0;
+  for (const w of PAR_CASE[i]) { const [n, o] = compte(b, w, p); if (!o) g += VAL[n + 1] - VAL[n]; }
+  return g;
+}
+const interet = (b, i, p) => gain(b, i, p) + 0.9 * gain(b, i, autre(p));
+function evaluer(b, p) {  // p a le trait
+  let s = 0;
+  for (const w of FENETRES) { const [n, o] = compte(b, w, p); if (n && !o) s += 1.2 * VAL[n]; else if (o && !n) s -= VAL[o]; }
+  return s;
+}
+function candidates(b) {
+  const l = [];
+  for (let i = 0; i < N * N; i++) {
+    if (b[i]) continue;
+    const r = Math.floor(i / N), c = i % N; let pres = false;
+    for (let dr = -2; dr <= 2 && !pres; dr++) for (let dc = -2; dc <= 2; dc++) {
+      const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr * N + cc]) { pres = true; break; }
+    }
+    if (pres) l.push(i);
+  }
+  return l.length ? l : [Math.floor(N * N / 2)];
+}
+const meilleures = (b, p, k) => candidates(b).map(i => [i, interet(b, i, p)]).sort((x, y) => y[1] - x[1]).slice(0, k).map(x => x[0]);
+
+let noeuds = 0;
+function chercher(b, p, d, a, be, ply) {
+  noeuds++;
+  for (const i of meilleures(b, p, 8)) {
+    b[i] = p;
+    const v = cinq(b, i) ? GAGNE - ply : d <= 1 ? -evaluer(b, autre(p)) : -chercher(b, autre(p), d - 1, -be, -a, ply + 1);
+    b[i] = VIDE;
+    if (v >= be) return v; if (v > a) a = v;
+  }
+  return a;
+}
+function reflechir(b, prof) {
+  noeuds = 0; const t0 = performance.now(), plateau = b.slice();
+  if (!plateau.some(x => x)) { const c = Math.floor(N * N / 2); return { res: [{ i: c, v: 0 }], choix: { i: c, v: 0 }, crainte: null, noeuds: 1, ms: 0 }; }
+  const res = meilleures(plateau, LUI, 12).map(i => {
+    plateau[i] = LUI;
+    const v = cinq(plateau, i) ? GAGNE : prof <= 1 ? -evaluer(plateau, TOI) : -chercher(plateau, TOI, prof - 1, -Infinity, Infinity, 1);
+    plateau[i] = VIDE; return { i, v };
+  }).sort((x, y) => y.v - x.v);
+  const choix = res[0];
+  plateau[choix.i] = LUI;
+  let crainte = null;
+  if (!cinq(plateau, choix.i)) crainte = meilleures(plateau, TOI, 8).map(i => {
+    plateau[i] = TOI; const v = cinq(plateau, i) ? GAGNE : -evaluer(plateau, LUI); plateau[i] = VIDE; return { i, v };
+  }).sort((x, y) => y.v - x.v)[0];
+  return { res, choix, crainte, noeuds, ms: performance.now() - t0 };
+}
+// Tes alignements dangereux : groupes de 5 cases où tu as au moins 3 croix et lui aucun rond.
+function menaces(b) {
+  const vus = [];
+  const l = FENETRES.map(w => [w, ...compte(b, w, TOI)]).filter(([, n, o]) => n >= 3 && !o).sort((x, y) => y[1] - x[1]);
+  for (const [w, n] of l) {
+    const pierres = w.filter(i => b[i] === TOI);
+    if (vus.some(v => pierres.every(i => v.pierres.includes(i)))) continue;
+    vus.push({ pierres, n, w }); if (vus.length >= 3) break;
+  }
+  return vus;
+}
+// La ligne qu'il construit avec la case choisie.
+function saLigne(b, i) {
+  let mieux = null, nMieux = 1;
+  for (const w of PAR_CASE[i]) { const [n, o] = compte(b, w, LUI); if (!o && n > nMieux) { mieux = w; nMieux = n; } }
+  return mieux;
+}
+
+// ---------- Mots ----------
+const nomCase = i => 'ABCDEFGHIJKLMNO'[i % N] + (N - Math.floor(i / N));
+const note = v => v >= GAGNE / 2 ? 'gagne' : v <= -GAGNE / 2 ? 'perdu' : (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) / 1000).toFixed(1).replace('.', ',');
+function phrase(b, r) {
+  const i = r.choix.i, avant = b.slice(); avant[i] = VIDE;
+  if (r.choix.v >= GAGNE / 2) { const t = avant.slice(); t[i] = LUI; return cinq(t, i) ? "Cinq ! J'ai gagné." : 'Je vois la victoire.'; }
+  let moi = 0, toi = 0;
+  for (const w of PAR_CASE[i]) { const [n, o] = compte(avant, w, LUI); if (!o) moi = Math.max(moi, n); const [m, q] = compte(avant, w, TOI); if (!q) toi = Math.max(toi, m); }
+  if (toi >= 4) return 'Je bloque ton 4 !';
+  if (moi >= 3) return 'Je fais 4 : à toi de bloquer.';
+  if (toi >= 3) return 'Je ferme ton 3.';
+  if (r.choix.v <= -GAGNE / 2) return 'Aïe… je crois que tu me tiens.';
+  return moi >= toi ? 'Je construis ma ligne.' : 'Je surveille ta ligne.';
+}
+
+// ---------- Le stylo (imité par du code) ----------
+const C = 34, M = 28, NS = 'http://www.w3.org/2000/svg';
+const cx = i => M + (i % N) * C + C / 2, cy = i => M + Math.floor(i / N) * C + C / 2;
+function alea(g) { return () => { g |= 0; g = g + 0x6D2B79F5 | 0; let t = Math.imul(g ^ g >>> 15, 1 | g); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function trace(pts, rng, amp) {
+  const f1 = rng() * 6, f2 = rng() * 6, a = amp * (0.5 + rng());
+  return pts.map(([x, y], k) => {
+    const t = k / (pts.length - 1), [px, py] = pts[Math.min(k + 1, pts.length - 1)], [qx, qy] = pts[Math.max(k - 1, 0)];
+    const L = Math.hypot(px - qx, py - qy) || 1, o = a * Math.sin(t * Math.PI * 1.3 + f1) * 0.7 + amp * 0.4 * Math.sin(t * 9 + f2);
+    return (k ? 'L' : 'M') + (x - (py - qy) / L * o).toFixed(1) + ' ' + (y + (px - qx) / L * o).toFixed(1);
+  }).join('');
+}
+function ligne(x1, y1, x2, y2, rng, amp = 1.1) {
+  const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, n = Math.max(4, Math.round(L / 9)), d = rng() * 3;
+  x1 -= ux * d; y1 -= uy * d; x2 += ux * rng() * 3; y2 += uy * rng() * 3;
+  return trace(Array.from({ length: n + 1 }, (_, k) => [x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n]), rng, amp);
+}
+function ovale(x, y, rx, ry, ang, rng, tours = 1.15) {
+  const d = rng() * 6, n = Math.max(18, Math.round((rx + ry) / 2)), ca = Math.cos(ang), sa = Math.sin(ang);
+  return trace(Array.from({ length: n + 1 }, (_, k) => {
+    const t = d + k / n * Math.PI * 2 * tours, rr = 1 + (rng() - 0.5) * 0.07, ex = rx * rr * Math.cos(t), ey = ry * rr * Math.sin(t);
+    return [x + ex * ca - ey * sa, y + ex * sa + ey * ca];
+  }), rng, 0.5);
+}
+function gribouille(x, y, rng, n) {  // hachures en zigzag dans une case
+  const pts = [], r = 11, pente = 0.5 + rng() * 0.3;
+  for (let k = 0; k <= n; k++) { const u = -r + 2 * r * k / n + (rng() - 0.5) * 2;
+    pts.push(k % 2 ? [x + u + r * pente, y + r] : [x + u - r * pente, y - r]); }
+  let d = 'M' + pts[0].map(v => v.toFixed(1)).join(' ');
+  for (let k = 1; k < pts.length; k++) { const [px, py] = pts[k - 1], [qx, qy] = pts[k];
+    d += `Q${((px + qx) / 2 + (rng() - 0.5) * 5).toFixed(1)} ${((py + qy) / 2 + (rng() - 0.5) * 5).toFixed(1)} ${qx.toFixed(1)} ${qy.toFixed(1)}`; }
+  return d;
+}
+function el(nomEl, attrs, parent) { const e = document.createElementNS(NS, nomEl); for (const k in attrs) e.setAttribute(k, attrs[k]); parent?.appendChild(e); return e; }
+
+const svg = $('grille');
+(function fond() {
+  const rng = alea(11), g = el('g', {}, svg);
+  for (let k = 0; k <= N; k++) {
+    const epais = k % N ? 0.9 : 1.8, teinte = k % N ? '#9fb2d6' : 'var(--encre-noire)';
+    el('path', { d: ligne(M, M + k * C, M + N * C, M + k * C, rng, 0.7), class: 'dessin', stroke: teinte, 'stroke-width': epais }, g);
+    el('path', { d: ligne(M + k * C, M, M + k * C, M + N * C, rng, 0.7), class: 'dessin', stroke: teinte, 'stroke-width': epais }, g);
+  }
+  for (let k = 0; k < N; k++) {
+    el('text', { x: M + k * C + C / 2, y: M + N * C + 18, 'text-anchor': 'middle', class: 'manuscrit', 'font-size': 13, fill: '#6b7280' }, g).textContent = 'ABCDEFGHIJKLMNO'[k];
+    el('text', { x: M - 14, y: M + k * C + C / 2 + 4, 'text-anchor': 'middle', class: 'manuscrit', 'font-size': 13, fill: '#6b7280' }, g).textContent = N - k;
+  }
+})();
+const couches = { marque: el('g', {}, svg), pions: el('g', {}, svg), pensee: el('g', {}, svg), fin: el('g', {}, svg) };
+
+function tracer(parent, d, couleur, largeur, attente, anime, extra = {}) {
+  const p = el('path', { d, class: 'dessin', stroke: couleur, 'stroke-width': largeur, ...extra }, parent);
+  if (anime) { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L;
+    requestAnimationFrame(() => requestAnimationFrame(() => { p.style.transition = `stroke-dashoffset .45s ease ${attente}s`; p.style.strokeDashoffset = 0; })); }
+  return p;
+}
+function ecrire(parent, x, y, texte, couleur, taille, attente, anime) {
+  const t = el('text', { x, y, class: 'manuscrit', 'font-size': taille, fill: couleur, 'text-anchor': 'middle', stroke: '#fbf8ef', 'stroke-width': 3, 'paint-order': 'stroke' }, parent);
+  t.textContent = texte;
+  if (anime) { t.style.opacity = 0; t.style.transition = `opacity .35s ease ${attente}s`; requestAnimationFrame(() => requestAnimationFrame(() => t.style.opacity = 1)); }
+}
+function entourer(parent, cases, couleur, largeur, attente, anime, rng) {
+  const a = cases[0], b = cases[cases.length - 1], x1 = cx(a), y1 = cy(a), x2 = cx(b), y2 = cy(b);
+  const L = Math.hypot(x2 - x1, y2 - y1), ang = Math.atan2(y2 - y1, x2 - x1);
+  tracer(parent, ovale((x1 + x2) / 2, (y1 + y2) / 2, L / 2 + C * 0.55, C * 0.5, ang, rng), couleur, largeur, attente, anime);
+}
+
+// ---------- La partie ----------
+let b = new Int8Array(N * N), hist = [], dernier = -1, pensee = null, reflechit = false, fini = false, gagnant = null;
+
+function dessiner() {
+  for (const g of Object.values(couches)) g.replaceChildren();
+  if (dernier >= 0) el('rect', { x: M + (dernier % N) * C + 3, y: M + Math.floor(dernier / N) * C + 3, width: C - 6, height: C - 6, fill: '#f6e7a8', opacity: 0.6, rx: 5 }, couches.marque);
+  for (let i = 0; i < N * N; i++) {
+    if (!b[i]) continue;
+    const rng = alea(i * 31 + b[i]), x = cx(i), y = cy(i);
+    if (b[i] === TOI) { el('path', { d: ligne(x - 9, y - 9, x + 9, y + 9, rng, 0.6), class: 'dessin', stroke: 'var(--encre-noire)', 'stroke-width': 2.6 }, couches.pions);
+      el('path', { d: ligne(x + 9, y - 9, x - 9, y + 9, rng, 0.6), class: 'dessin', stroke: 'var(--encre-noire)', 'stroke-width': 2.6 }, couches.pions); }
+    else el('path', { d: ovale(x, y, 10, 10, 0, rng, 1.08), class: 'dessin', stroke: 'var(--encre-noire)', 'stroke-width': 2.4 }, couches.pions);
+  }
+  if (pensee && $('montrer').checked) {
+    const g = couches.pensee, anime = !pensee.vu, rng = alea(pensee.graine); pensee.vu = true;
+    g.style.opacity = pensee.joue ? 0.45 : 1;
+    let t = 0.1;
+    pensee.menaces.forEach(m => { entourer(g, m.pierres, 'var(--stylo-rouge)', m.n >= 4 ? 2.6 : 1.8, t, anime, rng);
+      ecrire(g, cx(m.pierres[m.pierres.length - 1]) + 16, cy(m.pierres[m.pierres.length - 1]) - 12, m.n >= 4 ? '!!' : '!', 'var(--stylo-rouge)', 22, t + 0.3, anime); t += 0.5; });
+    if (pensee.ligne) { const w = pensee.ligne;
+      tracer(g, ligne(cx(w[0]), cy(w[0]), cx(w[4]), cy(w[4]), rng, 1.4), 'var(--stylo)', 2, t, anime, anime ? { opacity: 0.5 } : { opacity: 0.5, 'stroke-dasharray': '2 7' }); t += 0.5; }
+    pensee.res.slice(0, 3).reverse().forEach((x, k, l) => {
+      const rang = l.length - 1 - k;
+      tracer(g, gribouille(cx(x.i), cy(x.i), rng, [9, 6, 4][rang]), 'var(--stylo)', [2.2, 1.6, 1.3][rang], t, anime, { opacity: [0.9, 0.6, 0.45][rang] });
+      ecrire(g, cx(x.i) - 15, cy(x.i) - 12, String(rang + 1), 'var(--stylo)', rang ? 14 : 18, t + 0.3, anime); t += 0.45;
+    });
+    if (pensee.crainte) { const i = pensee.crainte.i;
+      tracer(g, ovale(cx(i), cy(i), 13, 12, 0, rng), 'var(--stylo-rouge)', 1.6, t, anime, { opacity: 0.8 });
+      ecrire(g, cx(i), cy(i) + 6, '?', 'var(--stylo-rouge)', 18, t + 0.3, anime); }
+  }
+  if (gagnant) {
+    const w = gagnant, rng = alea(3);
+    tracer(couches.fin, ligne(cx(w[0]), cy(w[0]), cx(w[4]), cy(w[4]), rng, 1.2), b[w[0]] === TOI ? 'var(--stylo-rouge)' : 'var(--stylo)', 4, 0, true);
+  }
+}
+
+function panneau() {
+  if (!pensee) { $('note').textContent = '…'; $('candidats').replaceChildren(); $('stats').textContent = ''; return; }
+  $('note').textContent = pensee.phrase + (pensee.crainte && pensee.choix.v < GAGNE / 2 ? ` Je crains ${nomCase(pensee.crainte.i)}.` : '');
+  const li = (a, v, cls) => `<li class="${cls || ''}"><span>${a}</span><span>${v}</span></li>`;
+  $('candidats').innerHTML = pensee.res.slice(0, 5).map((x, k) => li(`${k + 1}. ${nomCase(x.i)}`, note(x.v))).join('') +
+    (pensee.crainte && pensee.choix.v < GAGNE / 2 ? li(`ta réponse : ${nomCase(pensee.crainte.i)}`, '', 'crainte') : '');
+  $('stats').textContent = `${pensee.noeuds.toLocaleString('fr-FR')} positions regardées en ${(pensee.ms / 1000).toFixed(1).replace('.', ',')} s.`;
+}
+
+function finie(i) {
+  const w = cinq(b, i);
+  if (w) { fini = true; gagnant = w; $('statut').textContent = b[i] === TOI ? 'Cinq alignés : tu as gagné !' : 'Cinq alignés : il a gagné.'; return true; }
+  if (b.every(x => x)) { fini = true; $('statut').textContent = 'Grille pleine : match nul.'; return true; }
+  return false;
+}
+
+function sonTour() {
+  reflechit = true; $('statut').textContent = 'Il réfléchit…';
+  setTimeout(() => {
+    const r = reflechir(b, +$('profondeur').value), apres = b.slice(); apres[r.choix.i] = LUI;
+    pensee = { ...r, phrase: phrase(apres, r), menaces: menaces(b), ligne: saLigne(apres, r.choix.i), graine: hist.length * 13 + 5 };
+    dessiner(); panneau();
+    setTimeout(() => {
+      hist.push(b.slice()); b[r.choix.i] = LUI; dernier = r.choix.i; pensee.joue = true; reflechit = false;
+      if (!finie(r.choix.i)) $('statut').textContent = 'À toi : tu as les croix.';
+      dessiner();
+    }, $('montrer').checked ? 2800 : 250);
+  }, 60);
+}
+
+svg.addEventListener('click', e => {
+  if (reflechit || fini) return;
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()), c = Math.floor((p.x - M) / C), r = Math.floor((p.y - M) / C);
+  if (r < 0 || r >= N || c < 0 || c >= N || b[r * N + c]) return;
+  const i = r * N + c;
+  hist.push(b.slice()); b[i] = TOI; dernier = i; pensee = null; panneau();
+  if (!finie(i)) { dessiner(); sonTour(); } else dessiner();
+});
+function nouvelle() {
+  if (reflechit) return;
+  b = new Int8Array(N * N); hist = []; dernier = -1; pensee = null; fini = false; gagnant = null;
+  $('statut').textContent = 'À toi : tu as les croix.'; dessiner(); panneau();
+  if ($('premier').value === 'lui') sonTour();
+}
+$('nouvelle').onclick = nouvelle;
+$('premier').onchange = nouvelle;
+$('annuler').onclick = () => {
+  if (reflechit || !hist.length) return;
+  // revient juste avant ton dernier coup
+  let h; do h = hist.pop(); while (hist.length && h.reduce((s, x) => s + (x === TOI) - (x === LUI), 0) !== ($('premier').value === 'lui' ? -1 : 0));
+  b = Int8Array.from(h); dernier = -1; pensee = null; fini = false; gagnant = null;
+  $('statut').textContent = 'À toi : tu as les croix.'; dessiner(); panneau();
+  if (!b.some(x => x) && $('premier').value === 'lui') sonTour();
+};
+$('montrer').onchange = () => { if (pensee) pensee.vu = true; dessiner(); };
+dessiner(); panneau();
+})();
+</script>
+</body>
+</html>

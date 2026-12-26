@@ -21,7 +21,7 @@ PORT = 8766
 SITE = Path(__file__).with_name("site")
 FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text/html"), "/notes": ("notes.html", "text/html"),
             "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
-            "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"),
+            "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"), "/morpion": ("morpion.html", "text/html"), "/morpion-entrainement": ("morpion-entrainement.html", "text/html"),
             "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         3: ["glace", "jolis", "cageots"],
@@ -105,6 +105,10 @@ class Serveur(BaseHTTPRequestHandler):
             if not bilan.exists():
                 return self._repondre(404, {"erreur": "pas de bilan : python -m ecriture.bilan"})
             return self._repondre(200, bilan.read_bytes())
+        if chemin == "/morpion/direct":
+            quoi = parse_qs(morceaux.query).get("quoi", [""])[0]  # nom fixe choisi ici, jamais un chemin venu de la page
+            f = Path(__file__).parent.parent / "morpion" / "modeles" / {"dessin": "direct_dessin.json", "schema": "direct_schema.json", "palier2": "direct_palier2.json", "palier3": "direct_palier3.json"}.get(quoi, "direct.json")
+            return self._repondre(200, f.read_bytes() if f.exists() else b'{"etat":"aucun"}')
         if chemin == "/carnet.json":
             return self._repondre(200, Path(__file__).with_name("carnet.json").read_bytes())
         if chemin == "/direct":
