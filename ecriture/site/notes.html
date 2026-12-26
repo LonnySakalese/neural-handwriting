@@ -155,7 +155,6 @@ function afficher() {
   if (h.length) {
     const avec = seul.filter(([c]) => c in humains), atteints = avec.filter(([c, x]) => x >= humains[c]).length;
     $('r-humains').textContent = `${atteints} / ${avec.length}`;
-    $('r-humains-l').textContent = `au niveau humain (vraies personnes : ${pc1(h.reduce((s, x) => s + x, 0) / h.length)} avec les mêmes juges)`;
   }
   $('r-ok').textContent = v.filter(x => x >= .95).length;
   $('r-ko').textContent = v.filter(x => x < .95).length;
