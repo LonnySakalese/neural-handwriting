@@ -35,7 +35,7 @@
 <body>
 <main>
   <header>
-    <img src="neural-handwriting.gif" width="900" height="172" alt="The network writing “neural-handwriting” with a pen">
+    <img src="neural-handwriting.gif" width="900" height="185" alt="The network writing “neural-handwriting” with a pen">
     <p>A small recurrent network (LSTM + mixture density network, written in pure NumPy) writes your text with a pen, one point at a time.
       It runs in your browser: the real Python code, through <a href="https://pyodide.org">Pyodide</a>. Nothing is sent anywhere.</p>
   </header>
@@ -54,6 +54,7 @@
   </section>
 
   <footer>
+    <p>A small layout step puts each character on the line (a shift only; the shapes are drawn by the network), like a page layout would.</p>
     <p>First visit downloads about 12 MB (Python, NumPy and the networks); after that, each text takes a second or two.</p>
     <p>Trained on <a href="https://archive.ics.uci.edu/dataset/217/uji+pen+characters">UJI Pen Characters</a> (60 writers); letters are joined by a second network trained on BRUSH (CC BY-NC).
       Some characters are still below the level of real people: results, failures and the experiment log are on

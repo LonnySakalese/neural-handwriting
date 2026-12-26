@@ -70,7 +70,7 @@ async function essai() {
   const t = $('mot').value.trim(); if (!t) return;
   $('mode').textContent = $('controle').checked ? 'réseau + contrôleur' : 'réseau seul';
   try {
-    const r = await envoyer({ texte: t, soin: .8, controle: $('controle').checked, largeur: feuille.largeur, graine: hasard() });
+    const r = await envoyer({ texte: t, soin: .9, controle: $('controle').checked, largeur: feuille.largeur, graine: hasard() });
     if (r.ok) feuille.afficher(await r.json());
   } catch { $('mode').textContent = 'serveur injoignable'; }
 }

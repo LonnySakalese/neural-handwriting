@@ -10,11 +10,11 @@ import argparse
 import numpy as np
 from PIL import Image, ImageDraw
 
-from ecriture.ecrire import ecrire
-from ecriture.groupes import PERSONNE, SOIN
+from ecriture.ecrire import INTERLIGNE, SOIN_PAGE, ecrire
+from ecriture.groupes import PERSONNE
 from ecriture.serveur import dernier_groupe, dernieres_liaisons
 
-PAPIER, LIGNE, MARGE, ENCRE = (253, 252, 247), (214, 224, 238), (238, 190, 190), (29, 43, 107)
+PAPIER, LIGNE, LIGNE_PALE, MARGE, ENCRE = (253, 252, 247), (214, 224, 238), (238, 242, 248), (238, 190, 190), (29, 43, 107)
 ECHELLE = 3  # on dessine 3 fois plus grand, puis on réduit : traits lisses
 
 
@@ -30,10 +30,10 @@ def animer(page, largeur=900, images=70, fin=1800, epaisseur=2.6):
 
     fond = Image.new("RGB", (largeur * E, hauteur * E), PAPIER)
     d = ImageDraw.Draw(fond)
-    for k in range(-3, 6):                                     # lignes du cahier, sur la ligne de base de chaque ligne de texte
-        y = (haut + k * unite * 1.4) * E
-        if 0 < y < hauteur * E:
-            d.line([(0, y), (largeur * E, y)], fill=LIGNE, width=E)
+    for k in range(page["lignes"]):                            # lignes du cahier : ligne d'écriture et hauteur d'un « x »
+        y = (haut + k * INTERLIGNE * unite) * E
+        d.line([(0, y), (largeur * E, y)], fill=LIGNE, width=E)
+        d.line([(0, y - unite * E), (largeur * E, y - unite * E)], fill=LIGNE_PALE, width=E)
     d.line([(largeur * 0.07 * E, 0), (largeur * 0.07 * E, hauteur * E)], fill=MARGE, width=E)
 
     points = [[(gauche + x * unite) * E, (haut + y * unite) * E] for t in traits for x, y in t]
@@ -69,7 +69,7 @@ def main():
     a = p.parse_args()
     _, plume, lettres, _ = dernier_groupe()
     lieur = None if a.detache else dernieres_liaisons()[1]
-    page = ecrire(plume, a.texte, style=PERSONNE, soin=SOIN, largeur=200, graine=a.graine, lettres=lettres,
+    page = ecrire(plume, a.texte, style=PERSONNE, soin=SOIN_PAGE, largeur=200, graine=a.graine, lettres=lettres,
                   controle=a.controle, lieur=lieur)
     images = animer(page, a.largeur)
     durees = [35] * (len(images) - 1) + [1800]

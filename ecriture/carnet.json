@@ -543,6 +543,52 @@
       "commande": "python -m ecriture.humains"
     },
     {
+      "id": "D4",
+      "date": "2026-12-27",
+      "reseau": "Tous",
+      "statut": "en place",
+      "titre": "Le point du ! sous la ligne, et une écriture plus propre",
+      "question": "Pourquoi le point du ! tombe-t-il sous la ligne dans les phrases, alors que le ! est noté 99,5 % ? Et comment rendre une page moins négligée sans tricher ?",
+      "methode": "Hauteur du point le plus bas et le plus haut de chaque caractère : vraies écritures (60 personnes), personne imitée, et 12 tracés du réseau par caractère. Puis la note du réseau seul aux soins 0,8 et 0,9, mêmes 100 tirages par caractère, mêmes juges.",
+      "temoin": "Le même tirage sans mise en page, et le soin 0,8 (celui des notes officielles).",
+      "resultats": {
+        "colonnes": [
+          "Famille",
+          "Soin 0,8",
+          "Soin 0,9"
+        ],
+        "lignes": [
+          [
+            "Minuscules",
+            "99,4 %",
+            "99,7 %"
+          ],
+          [
+            "Majuscules",
+            "97,3 %",
+            "98,8 %"
+          ],
+          [
+            "Chiffres",
+            "98,2 %",
+            "99,1 %"
+          ],
+          [
+            "Ponctuation",
+            "98,2 %",
+            "98,8 %"
+          ],
+          [
+            "Moyenne",
+            "98,3 %",
+            "99,1 %"
+          ]
+        ]
+      },
+      "conclusion": "Le réseau imite fidèlement une mauvaise habitude : la personne imitée prolonge la barre du ! jusqu'à la ligne et pose le point dessous (point le plus bas à −0,40 hauteur de x, contre −0,18 pour les 60 personnes) ; le réseau exagère un peu (−0,52). Les juges ne le voient pas : ils lisent chaque caractère seul, jamais sa place sur la ligne. Les majuscules et les chiffres flottent aussi au-dessus de la ligne (jusqu'à +0,2 pour K, T, 4), ce qui donne l'air négligé. Correction honnête, dans la mise en page et pas dans le dessin : chaque caractère posé sur la ligne (sauf g, j, p, q, y, f, la virgule, les apostrophes…), d'un seul bloc, et ! ? ramenés à la hauteur d'une majuscule ; la forme reste celle du réseau. Et le soin 0,9 (moins de hasard, la méthode de Graves) est à la fois plus propre et mieux lu : 99,1 % contre 98,3 %, seuls m (99 → 97 %) et ) (100 → 99 %) baissent. Les pages écrivent donc au soin 0,9 ; la note officielle reste mesurée à 0,8, pour rester comparable à tout le carnet. Leçon : les juges notent des caractères isolés ; il manque une mesure de la page entière (alignement, espacement).",
+      "commande": "python -m ecriture.animer \"Hello world!\" hello.gif"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

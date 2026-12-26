@@ -223,6 +223,22 @@
       "commande": "python -m ecriture.humains"
     },
     {
+      "id": "D4", "date": "2026-12-27", "reseau": "All", "statut": "en place",
+      "titre": "The dot of the ! below the line, and neater handwriting",
+      "question": "Why does the dot of the ! fall below the line in sentences, when the ! scores 99.5%? And how can a page look less sloppy without cheating?",
+      "methode": "Lowest and highest point of each character: real handwriting (60 people), the imitated person, and 12 network samples per character. Then the score of the network alone at care 0.8 and 0.9, same 100 draws per character, same judges.",
+      "temoin": "The same draw without layout, and care 0.8 (the one used for the official scores).",
+      "resultats": {"colonnes": ["Family", "Care 0.8", "Care 0.9"], "lignes": [
+        ["Lowercase", "99.4%", "99.7%"],
+        ["Uppercase", "97.3%", "98.8%"],
+        ["Digits", "98.2%", "99.1%"],
+        ["Punctuation", "98.2%", "98.8%"],
+        ["Average", "98.3%", "99.1%"]
+      ]},
+      "conclusion": "The network faithfully copies a bad habit: the imitated person extends the bar of the ! down to the line and puts the dot below it (lowest point at −0.40 x-heights, against −0.18 for the 60 people); the network exaggerates it a little (−0.52). The judges cannot see it: they read each character alone, never its place on the line. Capitals and digits also float above the line (up to +0.2 for K, T, 4), which makes the page look sloppy. Honest fix, in the layout and not in the drawing: each character is set on the line (except g, j, p, q, y, f, the comma, the apostrophes…), as one block, and ! ? are brought to the height of a capital; the shape stays the network's. And care 0.9 (less randomness, Graves's method) is both neater and better read: 99.1% against 98.3%; only m (99 → 97%) and ) (100 → 99%) drop. Pages are therefore written at care 0.9; the official score is still measured at 0.8, to stay comparable with the whole log. Lesson: the judges score isolated characters; a measure of the whole page (alignment, spacing) is missing.",
+      "commande": "python -m ecriture.animer \"Hello world!\" hello.gif"
+    },
+    {
       "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
       "titre": "Stage 1: the baseline that plays without drawing",
       "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",

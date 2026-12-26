@@ -85,7 +85,7 @@ Les données d'écriture se téléchargent seules au premier entraînement.
 
     python -m ecriture.animer "Bonjour !" bonjour.gif     # un GIF du réseau qui écrit ton texte
 
-Le GIF du haut est fait ainsi (réseau seul, lettres attachées, `--graine 3`). La démo en ligne (`demo/`) fait tourner le même code Python dans le navigateur, avec Pyodide.
+Le GIF du haut est fait ainsi (réseau seul, lettres attachées, `--graine 1`). La démo en ligne (`demo/`) fait tourner le même code Python dans le navigateur, avec Pyodide.
 
     python -m pytest            # tous les tests
 

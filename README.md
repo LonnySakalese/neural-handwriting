@@ -84,7 +84,7 @@ The handwriting data downloads itself on the first training run.
 
     python -m ecriture.animer "Hello world!" hello.gif     # a GIF of the network writing your text
 
-The GIF above was made this way (network alone, letters joined, `--graine 3`). The live demo (`demo/`) runs the same Python code in the browser with Pyodide.
+The GIF above was made this way (network alone, letters joined, `--graine 1`). The live demo (`demo/`) runs the same Python code in the browser with Pyodide.
 
     python -m pytest            # all tests
 

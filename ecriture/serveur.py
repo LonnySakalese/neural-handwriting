@@ -13,8 +13,8 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 
 from ecriture.bilan import BILANS_ESSAIS, NOM_ESSAI
 from ecriture.direct import FICHIER as FICHIER_DIRECT
-from ecriture.ecrire import Plume, ecrire
-from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE, SOIN
+from ecriture.ecrire import SOIN_PAGE, Plume, ecrire
+from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE
 from ecriture.liaisons import JOURNAL, MOTS as MOTS_LIES
 from ecriture.reseau import Stylo
 from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
@@ -74,7 +74,7 @@ def dernieres_liaisons():
 
 def lire_demande(d):
     """Vérifie une demande. Lève ValueError ou TypeError si elle est invalide."""
-    soin, largeur = float(d.get("soin", SOIN)), float(d.get("largeur", 40))
+    soin, largeur = float(d.get("soin", SOIN_PAGE)), float(d.get("largeur", 40))
     if not (0 <= soin <= 1 and 5 <= largeur <= 200):
         raise ValueError("réglage")
     suivre = d.get("suivre")

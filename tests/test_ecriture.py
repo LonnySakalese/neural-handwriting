@@ -414,3 +414,18 @@ def test_carnet_anglais_suit_le_francais():
         assert set(a) == set(b), a["id"]
         if "resultats" in a:
             assert len(a["resultats"]["lignes"]) == len(b["resultats"]["lignes"]), a["id"]
+
+
+def test_mise_en_page_pose_les_caracteres_sur_la_ligne():
+    """`poser` : un seul bloc décalé (et ! ? mis à la hauteur d'une majuscule) ; g et la virgule ne bougent pas."""
+    import numpy as np
+    from ecriture.ecrire import HAUTEURS, poser
+    point, barre = np.array([[0.1, -0.5]]), np.array([[0.0, 1.6], [0.1, 0.0]])
+    pose = poser("!", [barre, point], [barre, point])
+    tout = np.vstack(pose)
+    assert np.isclose(tout[:, 1].min(), 0) and np.isclose(tout[:, 1].max(), HAUTEURS["!"])
+    assert np.isclose(pose[1][0, 1], 0)                                   # le point est sur la ligne
+    a = [np.array([[0.0, 0.2], [1.0, 1.2]])]
+    assert np.allclose(poser("a", a, a)[0], [[0.0, 0.0], [1.0, 1.0]])      # décalé, pas déformé
+    g = [np.array([[0.0, -1.0], [1.0, 1.0]])]
+    assert poser("g", g, g) is g and poser(",", g, g) is g
