@@ -57,6 +57,14 @@ def notes_humaines():
         return {}
 
 
+def page_entiere():
+    """La régularité de la page entière (python -m ecriture.page), lue à chaque fois ; None si pas encore mesurée."""
+    try:
+        return json.loads((DOSSIER / "page.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def notes_examen(fiches):
     """Notes de l'examen de chaque caractère : réseau seul, et avec contrôleur."""
     notes = {"seul": {}, "controle": {}}
@@ -155,7 +163,7 @@ class Serveur(BaseHTTPRequestHandler):
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
             return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees, "liaisons": self.liaisons,
                                         "mots": MOTS_LIES[self.liaisons] if self.liaisons else (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
-                                        "notes": self.notes | {"humains": notes_humaines()}, "parametres": self.parametres})
+                                        "notes": self.notes | {"humains": notes_humaines()}, "page": page_entiere(), "parametres": self.parametres})
         self._repondre(404, {"erreur": "introuvable"})
 
     def do_POST(self):

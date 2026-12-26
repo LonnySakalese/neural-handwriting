@@ -45,6 +45,19 @@ The 11 characters below human level reach 99.4% of that level on average; the fu
 This score measures **legibility** (can you tell which letter it is?), not resemblance to a human hand: the network always writes
 in the same regular style, while every person writes in their own way.
 
+The judges read one character at a time, so a second measure looks at the **whole page** (`python -m ecriture.page`):
+how regular the letters are with each other, compared with the same 60 people (lower is more regular).
+
+| Spread | 60 people (median) | Imitated person | Network alone |
+|---|---|---|---|
+| Baseline (x-heights) | 0.16 | 0.15 | 0.15 |
+| Size of small letters | 17% | 14% | 13% |
+| Slant of tall letters | 8.5° | 9.8° | **10.6°** |
+
+Baseline and size are at human level; the slant is the weak point. In sentences, a small layout step sets each character
+on the line (a shift only; the shapes are the network's), and pages are written at care 0.9, which the judges also read
+better: 99.1% against 98.3% at 0.8, the setting of the official scores (log sheets D4 and E10).
+
 ![The network writes a sentence](docs/images/en/ecrire.png)
 
 What helped most: learning in small groups of letters, a state machine that tells the network where it is in the letter,

@@ -46,6 +46,19 @@ Les 11 caractères sous le niveau humain sont à 99,4 % de ce niveau en moyenne 
 les prochaines cibles. Cette note mesure la **lisibilité** (comprend-on quelle lettre c'est ?), pas la ressemblance avec une main
 humaine : le réseau écrit toujours dans le même style, régulier, alors que chaque personne écrit à sa façon.
 
+Les juges lisent un caractère à la fois. Une seconde mesure regarde donc la **page entière** (`python -m ecriture.page`) :
+la régularité des lettres entre elles, comparée aux mêmes 60 personnes (plus c'est bas, plus c'est régulier).
+
+| Écart | 60 personnes (médiane) | Personne imitée | Réseau seul |
+|---|---|---|---|
+| Ligne de base (hauteur de x) | 0,16 | 0,15 | 0,15 |
+| Taille des petites lettres | 17 % | 14 % | 13 % |
+| Pente des lettres à hampe | 8,5° | 9,8° | **10,6°** |
+
+La ligne et la taille sont au niveau humain ; la pente est le point faible. Dans les phrases, une petite mise en page pose
+chaque caractère sur la ligne (un décalage seulement ; les formes sont celles du réseau), et les pages sont écrites au soin 0,9,
+que les juges lisent aussi mieux : 99,1 % contre 98,3 % à 0,8, le réglage des notes officielles (fiches D4 et E10).
+
 ![Le réseau écrit une phrase](docs/images/ecrire.png)
 
 Ce qui a le plus servi : apprendre par petits groupes de lettres, une machine à états qui dit au réseau où il en est dans la lettre,

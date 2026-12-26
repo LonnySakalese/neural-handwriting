@@ -589,6 +589,50 @@
       "commande": "python -m ecriture.animer \"Hello world!\" hello.gif"
     },
     {
+      "id": "E10",
+      "date": "2026-12-27",
+      "reseau": "Tous",
+      "statut": "confirme",
+      "titre": "La page entière : ligne de base, taille, pente",
+      "question": "Les juges notent chaque caractère seul. Les lettres se tiennent-elles ensemble comme chez de vraies personnes ?",
+      "methode": "Trois écarts sur tous les caractères d'un même scripteur : ligne (écart-type du point le plus bas des caractères qui touchent la ligne, en hauteur de x), taille (écart des hauteurs des petites lettres, en part de leur moyenne), pente (écart-type de la pente de l, h, k, b, d, t, en degrés). Vraies personnes : les 60 de UJI, chacune mesurée sur ses propres lettres. Réseau : 10 passages de tous ces caractères, sans contrôleur. Plus c'est bas, plus c'est régulier.",
+      "temoin": "Les vraies personnes (médiane des 60) et la personne imitée.",
+      "resultats": {
+        "colonnes": [
+          "Écart",
+          "60 personnes",
+          "Personne imitée",
+          "Réseau seul (soin 0,9)",
+          "Avec la mise en page"
+        ],
+        "lignes": [
+          [
+            "Ligne de base",
+            "0,16",
+            "0,15",
+            "0,15",
+            "0 (par construction)"
+          ],
+          [
+            "Taille des petites lettres",
+            "17 %",
+            "14 %",
+            "13 %",
+            "13 %"
+          ],
+          [
+            "Pente des lettres à hampe",
+            "8,5°",
+            "9,8°",
+            "10,6°",
+            "10,6°"
+          ]
+        ]
+      },
+      "conclusion": "Surprise : la ligne de base et la taille du réseau sont déjà au niveau humain, et même plus régulières que la médiane des 60 personnes (au soin 0,8 aussi : ligne 0,16, taille 14 %). L'air négligé ne venait donc pas des lettres entre elles, mais de quelques caractères posés trop haut ou trop bas (majuscules, chiffres, le !), que la mise en page règle (fiche D4). Le vrai point faible est la pente : le réseau penche ses lettres de façon plus irrégulière que les humains (10,6° contre 8,5°, et 11,2° au soin 0,8). On ne la corrige pas dans la mise en page : redresser une lettre changerait sa forme. Limites : les vraies personnes ont écrit chaque caractère seul, dans une case, ce qui gonfle sans doute leurs écarts de ligne ; la pente est estimée grossièrement (une droite à travers tous les points de la lettre). Prochaine piste : apprendre la pente au réseau, ou la mesurer pendant l'entraînement.",
+      "commande": "python -m ecriture.page"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

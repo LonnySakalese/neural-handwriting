@@ -429,3 +429,16 @@ def test_mise_en_page_pose_les_caracteres_sur_la_ligne():
     assert np.allclose(poser("a", a, a)[0], [[0.0, 0.0], [1.0, 1.0]])      # décalé, pas déformé
     g = [np.array([[0.0, -1.0], [1.0, 1.0]])]
     assert poser("g", g, g) is g and poser(",", g, g) is g
+
+
+def test_mesure_de_la_page():
+    """`page.mesures` : 0 pour des lettres parfaitement régulières ; l'écart de ligne suit le décalage des caractères posés."""
+    import numpy as np
+    from ecriture.page import mesures
+    o = [np.array([[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]])]
+    l = [np.array([[0.0, 0.0], [0.2, 2.0]])]
+    regulier = mesures([("o", o), ("a", o), ("l", l), ("h", l)])
+    assert all(np.isclose(v, 0) for v in regulier.values())
+    decale = mesures([("o", o), ("a", [o[0] + [0, 0.2]]), ("l", l), ("h", l)])
+    assert np.isclose(decale["ligne"], np.std([0, 0.2, 0, 0])) and np.isclose(decale["taille"], 0)
+    assert mesures([("g", [o[0] - [0, 3]]), ("o", o), ("a", o), ("l", l)])["ligne"] == 0   # g ne compte pas pour la ligne

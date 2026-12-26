@@ -399,7 +399,13 @@ const EN = {
   'une simple flèche « je joue ici »': 'a simple "I play here" arrow', 'une flèche décalée d\'une case : la ruse à surveiller': 'an arrow shifted by one square: the trick to watch',
   'témoin : # %': 'baseline: #%', 'témoin sans dessin : # %': 'baseline without drawing: #%', '(flou #)': '(blur #)', '# → # (presque rien appris)': '# → # (almost nothing learned)',
   'Effacée, il change de coup.': 'Erased, it changes its move.', 'Trop pâle pour compter.': 'Too faint to count.', ': gagné': ': won',
-  'Grille': 'Board', 'Pire': 'Weakest',
+  'Grille': 'Board',
+  'La page entière': 'The whole page', 'Écart': 'Spread', '# vraies personnes': '# real people', 'Personne imitée': 'Imitated person',
+  'Avec la mise en page': 'With the layout', 'Ligne de base': 'Baseline', 'Taille des petites lettres': 'Size of small letters',
+  'Pente des lettres à hampe': 'Slant of tall letters',
+  "Ce que les juges ne voient pas : la régularité des lettres entre elles. Plus c'est bas, plus c'est régulier.": 'What the judges cannot see: how regular the letters are with each other. Lower is more regular.',
+  "Vraies personnes : la médiane, chacune ayant écrit chaque caractère seul, dans une case. Avec la mise en page, la ligne est à # par construction : le code pose chaque caractère sur la ligne.":
+    'Real people: the median; each of them wrote every character alone, in a box. With the layout, the baseline is # by construction: the code sets each character on the line.', 'Pire': 'Weakest',
   "Aucun réseau ici : le moteur évalue chaque groupe de # cases et regarde quelques coups à l'avance. Il gribouille ses # meilleures cases (# = son choix), sa ligne, tes alignements dangereux et ta meilleure réponse.":
     'No network here: the engine scores every group of # squares and looks a few moves ahead. It scribbles its # best squares (# = its choice), its line, your dangerous rows and your best reply.',
   "Une partie du réseau dessine, l'autre décide en ne voyant que le dessin.": 'One part of the network draws; the other decides from the drawing alone.',

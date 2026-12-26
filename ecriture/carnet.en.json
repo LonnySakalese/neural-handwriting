@@ -239,6 +239,20 @@
       "commande": "python -m ecriture.animer \"Hello world!\" hello.gif"
     },
     {
+      "id": "E10", "date": "2026-12-27", "reseau": "All", "statut": "confirme",
+      "titre": "The whole page: baseline, size, slant",
+      "question": "The judges score each character alone. Do the letters hold together the way they do for real people?",
+      "methode": "Three spreads over all the characters of one writer: baseline (standard deviation of the lowest point of the characters that touch the line, in x-heights), size (spread of the heights of the small letters, as a share of their mean), slant (standard deviation of the slant of l, h, k, b, d, t, in degrees). Real people: the 60 UJI writers, each measured on their own letters. Network: 10 passes over all these characters, without controller. Lower is more regular.",
+      "temoin": "Real people (median of the 60) and the imitated person.",
+      "resultats": {"colonnes": ["Spread", "60 people", "Imitated person", "Network alone (care 0.9)", "With the layout"], "lignes": [
+        ["Baseline", "0.16", "0.15", "0.15", "0 (by construction)"],
+        ["Size of small letters", "17%", "14%", "13%", "13%"],
+        ["Slant of tall letters", "8.5°", "9.8°", "10.6°", "10.6°"]
+      ]},
+      "conclusion": "Surprise: the network's baseline and size are already at human level, and even more regular than the median of the 60 people (at care 0.8 too: baseline 0.16, size 14%). The sloppy look therefore did not come from the letters among themselves, but from a few characters set too high or too low (capitals, digits, the !), which the layout fixes (sheet D4). The real weak point is the slant: the network tilts its letters less regularly than humans (10.6° against 8.5°, and 11.2° at care 0.8). It is not fixed in the layout: straightening a letter would change its shape. Limits: real people wrote each character alone, in a box, which probably inflates their baseline spread; the slant is estimated roughly (a straight line through all the points of the letter). Next lead: teach the network its slant, or measure it during training.",
+      "commande": "python -m ecriture.page"
+    },
+    {
       "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
       "titre": "Stage 1: the baseline that plays without drawing",
       "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",

@@ -44,6 +44,14 @@
       <p class="vide">Choisis un caractère pour voir ses tracés et pourquoi il rate.</p>
     </aside>
   </div>
+
+  <section class="carte panneau" id="page-entiere" hidden style="margin-top:18px">
+    <div class="titre-panneau"><h2>La page entière</h2></div>
+    <p class="aide" style="margin:0 0 10px">Ce que les juges ne voient pas : la régularité des lettres entre elles. Plus c'est bas, plus c'est régulier.</p>
+    <table class="donnees"><thead><tr><th>Écart</th><th class="num" id="pe-humains">Vraies personnes</th><th class="num">Personne imitée</th><th class="num">Réseau seul</th><th class="num">Avec la mise en page</th></tr></thead>
+      <tbody id="pe-lignes"></tbody></table>
+    <p class="aide" style="margin:8px 0 0">Vraies personnes : la médiane, chacune ayant écrit chaque caractère seul, dans une case. Avec la mise en page, la ligne est à 0 par construction : le code pose chaque caractère sur la ligne.</p>
+  </section>
 </main>
 <script src="/langue.js"></script>
 <script src="/commun.js"></script>
@@ -164,6 +172,19 @@ function afficher() {
   detail(choisi && choisi in notes.seul ? choisi : pire[0]);
 }
 
+/* La page entière : ligne de base, taille, pente, comparées à de vraies personnes (python -m ecriture.page). */
+function pageEntiere(p) {
+  if (!p) return;
+  const r = p.reseau[String(p.soin_page)] || Object.values(p.reseau).pop(), h = p.humains;
+  const fr = (v, n) => v.toLocaleString('fr-FR', { minimumFractionDigits: n, maximumFractionDigits: n });
+  const f = { ligne: v => fr(v, 2), taille: v => pc(v), pente: v => fr(v, 1) + '°' };
+  const noms = { ligne: 'Ligne de base', taille: 'Taille des petites lettres', pente: 'Pente des lettres à hampe' };
+  const case_ = (k, v) => `<td class="num" style="color:${v <= h.mediane[k] ? 'var(--vert)' : 'var(--rouge)'}">${f[k](v)}</td>`;
+  $('pe-humains').textContent = `${h.personnes} vraies personnes`;
+  $('pe-lignes').innerHTML = Object.keys(noms).map(k => `<tr><td>${noms[k]}</td><td class="num">${f[k](h.mediane[k])}</td><td class="num">${f[k](h.imitee[k])}</td>${case_(k, r.brut[k])}${case_(k, r.mise_en_page[k])}</tr>`).join('');
+  $('page-entiere').hidden = false;
+}
+
 async function choisirReseau(nom) {
   essai = nom ? await fetch('/bilan?reseau=' + encodeURIComponent(nom)).then(r => r.ok ? r.json() : null).catch(() => null) : null;
   const u = new URL(location); nom ? u.searchParams.set('reseau', nom) : u.searchParams.delete('reseau'); history.replaceState(null, '', u);
@@ -172,6 +193,7 @@ async function choisirReseau(nom) {
 
 Promise.all([infos(), bilan(), fetch('/bilans').then(r => r.json()).catch(() => [])]).then(([d, b, liste]) => {
   valides = d.notes; bilanValide = b; humains = d.notes.humains || {};
+  pageEntiere(d.page);
   $('reseau').innerHTML += liste.map(x => `<option value="${echapper(x.nom)}">Essai : ${echapper(x.nom)}</option>`).join('');
   const voulu = decodeURIComponent(location.hash.slice(1)), nom = new URLSearchParams(location.search).get('reseau') || '';
   if (voulu) choisi = voulu;
