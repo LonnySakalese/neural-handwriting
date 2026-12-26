@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entraînement morpion · Labo d'écriture</title>
+<title>Pensée dessinée · Zero labo</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <style>
@@ -22,7 +22,10 @@
 .legende-partie { flex-wrap: wrap; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
 .issue { font-weight: 700; } .issue.gagnees { color: var(--vert); } .issue.perdues { color: var(--rouge); }
 table.donnees td.gagne { color: var(--vert); font-weight: 700; }
-.onglets-mo { display: flex; gap: 8px; margin: 0 0 16px; }
+.onglets-mo { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.onglets-mo.sous { margin-top: -6px; align-items: center; font-size: 13px; }
+.onglets-mo.sous span { color: var(--gris); }
+.onglets-mo.sous a { padding: 4px 11px; font-size: 13px; }
 .onglets-mo a { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--ligne); text-decoration: none; color: var(--gris); font-size: 14px; }
 .onglets-mo a.actif { background: var(--encre); border-color: var(--encre); color: #fff; font-weight: 700; }
 .pas-mo { display: flex; gap: 6px; }
@@ -30,8 +33,9 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Entraînement morpion</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
-  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a><a href="?quoi=palier3_flou" id="o-palier3_flou">Palier 3 · piste 1 : floues puis nettes</a><a href="?quoi=palier3_flou_sans_fleche" id="o-palier3_flou_sans_fleche">Palier 3 · flèche interdite</a><a href="?quoi=palier3_flou_penalite" id="o-palier3_flou_penalite">Palier 3 · flèche pénalisée</a></nav>
+  <div class="tete-page"><h1>Pensée dessinée</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
+  <nav class="onglets-mo" aria-label="Étapes"><a href="?" id="o-temoin">1 · Témoin sans dessin</a><a href="?quoi=schema" id="o-schema">2 · Dessiner ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">3 · Jouer sur son schéma</a><a href="?quoi=palier3" id="o-p3">4 · Marques libres</a></nav>
+  <nav class="onglets-mo sous" id="essais-p3" aria-label="Essais des marques libres" hidden><span>Essais :</span><a href="?quoi=palier3" id="o-palier3">nettes dès le début</a><a href="?quoi=palier3_flou" id="o-palier3_flou">floues puis nettes</a><a href="?quoi=palier3_flou_sans_fleche" id="o-palier3_flou_sans_fleche">flèche interdite</a><a href="?quoi=palier3_flou_penalite" id="o-palier3_flou_penalite">flèche pénalisée</a></nav>
 
   <div class="haut-mo">
     <section class="carte mo">
@@ -82,6 +86,7 @@ let derniere = null, anim = null, vu = 0;
 const QUOI = new URLSearchParams(location.search).get('quoi'), P3 = (QUOI || '').startsWith('palier3'), P2 = QUOI === 'palier2' || P3, DESSIN = QUOI === 'dessin' || P2, SCHEMA = QUOI === 'schema';
 let vueSchema = 'dessin';
 ($(SCHEMA ? 'o-schema' : P3 ? 'o-' + QUOI : P2 ? 'o-palier2' : 'o-temoin') || {}).classList?.add('actif');
+if (P3) { $('o-p3').classList.add('actif'); $('essais-p3').hidden = false; }
 if (SCHEMA) {
   $('chapo').textContent = "Palier 1 : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code. Se met à jour toute seule.";
   document.querySelector('#k-accord').previousElementSibling.textContent = 'Positions parfaites';

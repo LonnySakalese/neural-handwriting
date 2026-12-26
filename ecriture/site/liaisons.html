@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Liaisons · Labo</title>
+<title>Lettres attachées · Zero labo</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 <style>
@@ -41,9 +41,11 @@ details { margin-top:20px; } summary { cursor:pointer; color:var(--gris); paddin
 </style>
 </head>
 <body><main>
-<div class="tete-page"><h1>Liaisons</h1><p class="chapo">Le réseau qui attache les lettres entre elles : son entraînement en direct.</p></div>
+<div class="tete-page"><h1>Lettres attachées</h1><p class="chapo">Le réseau qui attache les lettres entre elles : son entraînement en direct.</p></div>
 <p class="aide" id="sujet"></p>
 <p id="etat" role="status">Aucun entraînement pour le moment.</p>
+<p class="aide" id="aide-vide">Les groupes de liaisons 1 à 4 sont déjà appris : la case « Attacher les lettres » de la page <a href="/ecrire">Écrire</a> s'en sert.
+Pour suivre un entraînement ici, lance-le dans un terminal : <code>python -m ecriture.liaisons 5</code> (ou <code>python -m ecriture.liaisons 4 examen</code> pour refaire l'examen du dernier).</p>
 <div id="tout" hidden>
   <div class="avance"><i id="barre"></i></div>
   <section>
@@ -186,6 +188,7 @@ function etat() {
   const premier = d.histoire[0], parTour = t.tour ? (t.secondes - premier.secondes) / t.tour : 0;
   $('sujet').textContent = `Liaisons, groupe ${d.numero} : ${d.noms.join(', ')}. Il s'exerce sur ${d.liaisons.toLocaleString('fr')} vraies liaisons.`;
   $('barre').style.width = 100 * t.tour / d.tours + '%';
+  $('aide-vide').hidden = true;
   $('etat').textContent = d.phase === 'fini' ? (d.valide ? 'Terminé : groupe validé par les juges.' : 'Terminé : groupe pas encore validé par les juges.')
     : age > 900 ? 'Arrêté : plus de nouvelles depuis un quart d\'heure.'
     : d.phase === 'examen' ? 'Entraînement fini. Les juges font passer l\'examen.'
@@ -361,7 +364,7 @@ async function relire() {
       if (autre) { arreter(); suivre = true; boites.clear(); }
       if (neuf) { if (suivre) vu = d.histoire.length - 1; tout(); courbes(); }
     }
-  } catch { $('etat').textContent = 'Le serveur ne répond pas. Relance Ecrire.bat.'; }
+  } catch { $('etat').textContent = 'Le serveur ne répond pas. Relance Lancer.bat.'; }
   setTimeout(relire, 2000);
 }
 relire();

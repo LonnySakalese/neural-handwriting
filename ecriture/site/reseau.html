@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dans le réseau · Labo d'écriture</title>
+<title>Dans le réseau · Zero labo</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 </head>
@@ -63,7 +63,7 @@ async function tracer() {
     $('message').textContent = d.ignores.length ? 'Pas encore appris : ' + d.ignores.join(' ') : '';
     feuille.afficher(d);
     ouvrir(d, reglages);
-  } catch (e) { if (n === demande) $('message').textContent = e instanceof TypeError ? 'Le serveur ne répond pas. Relance Ecrire.bat.' : 'Erreur : ' + e.message; }
+  } catch (e) { if (n === demande) $('message').textContent = e instanceof TypeError ? 'Le serveur ne répond pas. Relance Lancer.bat.' : 'Erreur : ' + e.message; }
 }
 function ouvrir(d, reglages) { // le tracé vient d'être fait, avec le détail de sa première lettre
   reglagesVus = reglages; ecrites = d.ecrites; choix++;
@@ -80,7 +80,7 @@ async function suivre(i) { // même graine : le réseau refait exactement le mê
   try {
     const r = await envoyer({ ...reglagesVus, suivre: i }), d = await r.json();
     if (n === choix && r.ok) montrerLettre(i, d.suivi);
-  } catch { $('message').textContent = 'Le serveur ne répond pas. Relance Ecrire.bat.'; }
+  } catch { $('message').textContent = 'Le serveur ne répond pas. Relance Lancer.bat.'; }
 }
 function montrerLettre(i, s) {
   numero = i; suivi = s; arreter();

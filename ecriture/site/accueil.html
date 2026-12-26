@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tableau de bord · Labo d'écriture</title>
+<title>Tableau de bord · Zero labo</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Tableau de bord</h1><p class="chapo">Où en est le réseau, sans aide du contrôleur.</p></div>
+  <div class="tete-page"><h1>Tableau de bord</h1><p class="chapo">Le labo d'un coup d'œil : l'écriture au stylo (réseau seul, sans contrôleur) et la pensée dessinée au morpion.</p></div>
 
   <div class="tableau">
     <section class="carte panneau s7">
@@ -50,6 +50,15 @@
         <tbody id="reseaux"></tbody>
       </table>
       <p class="aide" style="margin:10px 0 0">Chaque réseau : LSTM de 160 neurones, mélange de 10 gaussiennes, environ 158 000 paramètres.</p>
+    </section>
+
+    <section class="carte panneau s12">
+      <div class="titre-panneau"><h2>Pensée dessinée · morpion à 5</h2><a href="/morpion-entrainement">Voir les étapes →</a></div>
+      <p class="aide" style="margin:0 0 10px">Une IA de morpion coupée en deux : une partie dessine, l'autre décide en ne voyant que le dessin. Le dessin dit-il vraiment ce qui décide le coup ? <a href="/morpion">Jouer contre le moteur</a> · <a href="/carnet">Toutes les fiches</a></p>
+      <table class="donnees">
+        <thead><tr><th>Étape</th><th>Ce que voit le décideur</th><th class="num">Même coup que le moteur</th><th class="num">Contre profondeur 2</th><th>Ce qu'on en retient</th></tr></thead>
+        <tbody id="morpion-etapes"></tbody>
+      </table>
     </section>
   </div>
 </main>
@@ -106,6 +115,18 @@ async function entrainement() {
     <p class="aide" style="margin:8px 0 0">${e.journal.length ? e.journal[e.journal.length - 1].texte : ''}</p>`;
 }
 entrainement(); setInterval(entrainement, 5000);
+
+// Morpion : les résultats des étapes terminées, et le lien vers chaque fiche du carnet
+const ETAPES_MORPION = [
+  ['M1', 'Témoin', 'la grille', '46,8 %', '12 / 20', 'joue au premier coup d\'œil, sans calculer'],
+  ['M2', 'Dessiner ce qu\'il voit', '(on note le dessin)', '—', '—', '96,4 % des schémas parfaits'],
+  ['M3', 'Jouer sur son schéma', 'les lignes, sans les pions', '37,3 %', '0 / 20', 'ne sait pas quelle case du 4 est vide'],
+  ['M4', 'Marques libres', 'les lignes + 3 marques', '39,0 %', '2 / 20', 'il montre des pions, marques surtout décoratives'],
+  ['M5', 'Marques floues puis nettes', 'idem', '37,1 %', '2 / 20', 'invente la flèche « je joue ici » ; le flou cache de l\'information'],
+  ['M6', 'Flèche interdite', 'idem', '30,9 %', '0 / 20', 'la règle a fuité la réponse : il lit le trou'],
+];
+$('morpion-etapes').innerHTML = ETAPES_MORPION.map(([id, nom, voit, accord, match, sens]) =>
+  `<tr><td><a href="/carnet#${id}">${id}</a> ${nom}</td><td>${voit}</td><td class="num">${accord}</td><td class="num">${match}</td><td>${sens}</td></tr>`).join('');
 </script>
 </body>
 </html>

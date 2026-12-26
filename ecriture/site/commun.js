@@ -10,9 +10,17 @@ const ICONES = {
   '/comment': '<path d="M4 5h16M4 10h16M4 15h10M4 20h7"/>',
   '/morpion-entrainement': '<path d="M3 20h18"/><path d="M5 16l4-5 3 3 6-8"/><path d="M15 6h3v3"/>',
   '/morpion': '<path d="M4 4l6 6M10 4l-6 6"/><circle cx="17" cy="17" r="3.5"/><path d="M12 3v18M3 12h18" opacity=".45"/>',
+  '/liaisons': '<path d="M3 15c2-6 4-6 5 0s3 6 5 0 3-6 5 0 2 4 3 2"/>',
   '/carnet': '<path d="M6 3h11a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v18M11 8h5M11 12h5"/>',
 };
-const PAGES = [['/', 'Tableau de bord'], ['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/reseau', 'Dans le réseau'], ['/carnet', "Carnet d'expériences"], ['/morpion', 'Morpion à 5'], ['/morpion-entrainement', 'Entraînement morpion'], ['/comment', 'Documentation']];
+// Le menu, par sections. [adresse, nom dans le menu]
+const SECTIONS = [
+  ['', [['/', 'Tableau de bord']]],
+  ['Écriture', [['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/liaisons', 'Lettres attachées'], ['/reseau', 'Dans le réseau']]],
+  ['Morpion', [['/morpion', 'Jouer'], ['/morpion-entrainement', 'Pensée dessinée']]],
+  ['Labo', [['/carnet', "Carnet d'expériences"], ['/comment', 'Documentation']]],
+];
+const PAGES = SECTIONS.flatMap(([, l]) => l);
 const PLUME = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2f55c0"/><path d="M9 23c3-1 5-4 7-7l5-6 2 2-6 5c-3 2-6 4-7 7z" fill="#fff"/><path d="M8.5 24.5l2-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const ETATS_DIRECT = { preparation: ['Préparation', 'vive'], apprentissage: ['Apprentissage', 'vive'], 'test seul': ['Test du réseau seul', 'vive'], auto: ['Auto-entraînement', 'vive'],
   'test avec contrôleur': ['Test avec contrôleur', 'vive'], examen: ['Examen', 'vive'], valide: ['Validé', 'ok'], echec: ['Non validé', 'ko'], arrete: ['Arrêté', 'ko'], aucun: ['Aucun', ''] };
@@ -23,13 +31,14 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   const ici = location.pathname.replace(/\/$/, '') || '/';
   const app = document.createElement('div'), cote = document.createElement('aside'), contenu = document.createElement('div');
   app.className = 'app'; cote.className = 'cote'; contenu.className = 'contenu';
-  cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>Labo d'écriture<small>réseau seul · LSTM NumPy</small></span></a>
+  cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>Zero · labo<small>écriture · morpion · recherche</small></span></a>
     <nav class="menu" aria-label="Pages" id="menu"></nav>
     <button type="button" class="regler-menu" id="regler-menu">Gérer le menu</button>
     <a class="etat-cote" href="/entrainement" id="etat-cote"><span class="pastille"></span>Entraînement…</a>`;
   const style = document.createElement('style');
   style.textContent = `.regler-menu { background: none; border: 1px dashed #3a4058; color: #8a8f9c; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; text-align: left; }
     .regler-menu:hover { color: #fff; border-color: #5a6280; }
+    .menu .titre-section { margin: 14px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6f7484; }
     .menu .ligne-menu { display: flex; align-items: center; gap: 4px; }
     .menu .ligne-menu a { flex: 1; min-width: 0; }
     .menu .ligne-menu.masque a { opacity: .35; text-decoration: line-through; }
@@ -40,37 +49,44 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   // Le menu se règle ici même : pages cachées et ordre, gardés dans ce navigateur (localStorage).
   const lireReglage = () => { try { return JSON.parse(localStorage.getItem('labo-menu')) || {}; } catch { return {}; } };
   let reglage = lireReglage(), edition = false;
-  const ordonnees = () => {
+  const ordonnees = l => {   // une section, dans l'ordre choisi
     const ordre = reglage.ordre || [];
-    return PAGES.slice().sort((a, b) => (ordre.indexOf(a[0]) + 1 || 999) - (ordre.indexOf(b[0]) + 1 || 999));
+    return l.slice().sort((a, b) => (ordre.indexOf(a[0]) + 1 || 999) - (ordre.indexOf(b[0]) + 1 || 999));
   };
   const svg = d => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
   const OEIL = svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
   const OEIL_FERME = svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M4 4l16 16"/>');
   const lien = (h, t) => `<a href="${h}"${h === ici ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[h]}</svg><span>${t}</span></a>`;
   const dessinerMenu = () => {
-    const masques = reglage.masques || [], l = ordonnees();
-    $('menu').innerHTML = edition
-      ? l.map(([h, t], k) => `<div class="ligne-menu${masques.includes(h) ? ' masque' : ''}">${lien(h, t)}
-          <button type="button" data-monter="${k}" title="Monter"${k ? '' : ' disabled'}>↑</button>
-          <button type="button" data-descendre="${k}" title="Descendre"${k < l.length - 1 ? '' : ' disabled'}>↓</button>
-          <button type="button" data-cacher="${h}" title="${masques.includes(h) ? 'Afficher cette page' : 'Cacher cette page'}">${masques.includes(h) ? OEIL_FERME : OEIL}</button></div>`).join('')
-      : l.filter(([h]) => !masques.includes(h) || h === ici).map(([h, t]) => lien(h, t)).join('');
+    const masques = reglage.masques || [];
+    $('menu').innerHTML = SECTIONS.map(([titre, pages], n) => {
+      const l = ordonnees(pages), vues = edition ? l : l.filter(([h]) => !masques.includes(h) || h === ici);
+      if (!vues.length) return '';
+      const lignes = edition
+        ? vues.map(([h, t], k) => `<div class="ligne-menu${masques.includes(h) ? ' masque' : ''}">${lien(h, t)}
+            <button type="button" data-section="${n}" data-monter="${k}" title="Monter"${k ? '' : ' disabled'}>↑</button>
+            <button type="button" data-section="${n}" data-descendre="${k}" title="Descendre"${k < l.length - 1 ? '' : ' disabled'}>↓</button>
+            <button type="button" data-cacher="${h}" title="${masques.includes(h) ? 'Afficher cette page' : 'Cacher cette page'}">${masques.includes(h) ? OEIL_FERME : OEIL}</button></div>`).join('')
+        : vues.map(([h, t]) => lien(h, t)).join('');
+      return (titre ? `<p class="titre-section">${titre}</p>` : '') + lignes;
+    }).join('');
     $('regler-menu').textContent = edition ? 'Terminé' : 'Gérer le menu' + (masques.length ? ` (${masques.length} cachée${masques.length > 1 ? 's' : ''})` : '');
   };
   const garder = () => { localStorage.setItem('labo-menu', JSON.stringify(reglage)); dessinerMenu(); };
   cote.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.id === 'regler-menu') { edition = !edition; return dessinerMenu(); }
-    const l = ordonnees().map(p => p[0]);
     if (b.dataset.cacher) {
       const m = new Set(reglage.masques || []);
       m.has(b.dataset.cacher) ? m.delete(b.dataset.cacher) : m.add(b.dataset.cacher);
       reglage.masques = [...m];
-    } else {
+    } else {   // on échange deux pages voisines de la même section
+      const tout = SECTIONS.flatMap(([, l]) => ordonnees(l).map(p => p[0]));
+      const l = ordonnees(SECTIONS[+b.dataset.section][1]).map(p => p[0]);
       const k = +(b.dataset.monter ?? b.dataset.descendre), j = b.dataset.monter !== undefined ? k - 1 : k + 1;
-      [l[k], l[j]] = [l[j], l[k]];
-      reglage.ordre = l;
+      const [x, y] = [tout.indexOf(l[k]), tout.indexOf(l[j])];
+      [tout[x], tout[y]] = [tout[y], tout[x]];
+      reglage.ordre = tout;
     }
     garder();
   });
@@ -80,7 +96,7 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   dessinerMenu();
   const majEtat = async () => {
     const e = await direct(), [nom, classe] = silencieux(e) ? ['Sans nouvelles', 'attente'] : ETATS_DIRECT[e.etat] || ['Serveur injoignable', 'ko'];
-    $('etat-cote').innerHTML = `<span class="pastille ${classe}"></span><b>Entraînement : ${nom}</b>` +
+    $('etat-cote').innerHTML = `<span class="pastille ${classe}"></span><b>Écriture : ${nom}</b>` +
       (e.groupe ? `<br>Groupe ${e.groupe}${e.tour ? ` · tour ${e.tour}/${e.tours_max}` : ''}` : '<br>Rien ne tourne');
   };
   majEtat(); setInterval(majEtat, 5000);
