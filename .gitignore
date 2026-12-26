@@ -3,6 +3,8 @@ __pycache__/
 .playwright-mcp/
 modele_precedent.npz
 ecriture/uji.zip
+ecriture/iam/
+ecriture/brush/
 *.partiel
 ecriture/modeles/essais/
 

@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,6 +15,7 @@ from ecriture.bilan import BILANS_ESSAIS, NOM_ESSAI
 from ecriture.direct import FICHIER as FICHIER_DIRECT
 from ecriture.ecrire import Plume, ecrire
 from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE, SOIN
+from ecriture.liaisons import JOURNAL, MOTS as MOTS_LIES
 from ecriture.reseau import Stylo
 from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
 
@@ -22,6 +24,7 @@ SITE = Path(__file__).with_name("site")
 FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text/html"), "/notes": ("notes.html", "text/html"),
             "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
             "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"), "/morpion": ("morpion.html", "text/html"), "/morpion-entrainement": ("morpion-entrainement.html", "text/html"),
+            "/liaisons": ("liaisons.html", "text/html"),
             "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         3: ["glace", "jolis", "cageots"],
@@ -54,19 +57,26 @@ def notes_examen(fiches):
     return notes
 
 
+def dernieres_liaisons():
+    """(numéro, réseau) du dernier groupe de liaisons validé, ou (0, None)."""
+    numeros = [int(f.stem[9:]) for f in DOSSIER.glob("liaisons_*.npz")]
+    return (max(numeros), Stylo.charger(DOSSIER / f"liaisons_{max(numeros)}.npz")) if numeros else (0, None)
+
+
 def lire_demande(d):
     """Vérifie une demande. Lève ValueError ou TypeError si elle est invalide."""
     soin, largeur = float(d.get("soin", SOIN)), float(d.get("largeur", 40))
     if not (0 <= soin <= 1 and 5 <= largeur <= 200):
         raise ValueError("réglage")
     suivre = d.get("suivre")
-    return {"texte": str(d.get("texte", ""))[:600], "style": PERSONNE, "soin": soin, "largeur": largeur,
+    return {"texte": str(d.get("texte", ""))[:600], "style": PERSONNE, "attache": d.get("attache") is True, "soin": soin, "largeur": largeur,
             "graine": abs(int(d.get("graine", 0))), "suivre": None if suivre is None else abs(int(suivre)),
             "controle": d.get("controle", True) is not False}
 
 
 class Serveur(BaseHTTPRequestHandler):
     groupe, stylo, lettres, notes, parametres = 0, None, "", {"seul": {}, "controle": {}}, 0
+    liaisons, lieur = 0, None
     verrou = threading.Lock()  # le réseau garde le suivi du dernier tracé : une demande à la fois
 
     def _repondre(self, code, corps, genre="application/json"):
@@ -115,11 +125,25 @@ class Serveur(BaseHTTPRequestHandler):
             return self._repondre(200, Path(__file__).with_name("carnet.json").read_bytes())
         if chemin == "/direct":
             return self._repondre(200, FICHIER_DIRECT.read_bytes() if FICHIER_DIRECT.exists() else b'{"etat":"aucun"}')
+        if chemin.startswith("/liaisons/poids/"):  # les poids du réseau des liaisons, tour par tour (page Liaisons)
+            tour = chemin.rpartition("/")[2]
+            fichier = JOURNAL.with_name("poids") / f"tour_{tour}.bin"
+            if tour.isascii() and tour.isdigit() and fichier.exists():
+                return self._repondre(200, fichier.read_bytes(), "application/octet-stream")
+            return self._repondre(404, {"erreur": "introuvable"})
+        if chemin == "/liaisons.json":
+            try:
+                d = json.loads(JOURNAL.read_text("utf-8"))
+                if morceaux.query == str(d["heure"]):  # la page a déjà cette version
+                    d = {"heure": d["heure"]}
+                return self._repondre(200, {**d, "maintenant": time.time()})
+            except (OSError, ValueError, KeyError):
+                return self._repondre(404, {"erreur": "aucun entraînement"})
         if chemin == "/infos":
             simples = "".join(c for c in self.lettres + "%" if c not in ACCENTS and set(decomposer(c)) <= set(self.lettres))
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
-            return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees,
-                                        "mots": (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
+            return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees, "liaisons": self.liaisons,
+                                        "mots": MOTS_LIES[self.liaisons] if self.liaisons else (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
                                         "notes": self.notes, "parametres": self.parametres})
         self._repondre(404, {"erreur": "introuvable"})
 
@@ -136,7 +160,8 @@ class Serveur(BaseHTTPRequestHandler):
         except (ValueError, TypeError, AttributeError, OverflowError):
             return self._repondre(400, {"erreur": "demande illisible"})
         with self.verrou:
-            page = ecrire(self.stylo, lettres=self.lettres, **reglages)
+            lieur = self.lieur if reglages.pop("attache") else None
+            page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, **reglages)
         self._repondre(200, page)
 
     def log_message(self, *_):
@@ -149,6 +174,7 @@ if __name__ == "__main__":
         sys.exit("Aucun groupe n'est encore appris : python -m ecriture.groupes 1")
     Serveur.groupe, Serveur.stylo, Serveur.lettres, Serveur.notes = dernier
     Serveur.parametres = sum(v.size for s, _ in Serveur.stylo.stylos for v in s.p.values())
+    Serveur.liaisons, Serveur.lieur = dernieres_liaisons()
     serveur = ThreadingHTTPServer(("127.0.0.1", PORT), Serveur)
     print(f"Page : http://127.0.0.1:{PORT}  (Ctrl+C pour arrêter)", flush=True)
     if "--sans-navigateur" not in sys.argv:

@@ -55,6 +55,28 @@ Chaque lettre a un plan (`plan.py`), tiré de ses vrais exemples : ses étapes, 
 
 Le contrôleur n'utilise jamais les juges. L'examen note le réseau seul et avec contrôleur ; c'est la seconde note qui valide.
 
+## Attacher les lettres
+
+Un réseau à part (`liaisons.py`) apprend à passer d'une lettre à la suivante sans lever le stylo. Il reçoit l'endroit et la direction où la première finit, la suivante, et l'endroit où elle commence. Il trace le chemin entre les deux. L'écart entre les lettres est mesuré chez de vraies personnes, puis élargi comme l'est notre écriture. Les lettres restent celles des autres réseaux.
+
+1. finir en bas à droite et repartir juste à côté : a c d e g l u y, vers e l f (validé)
+2. remonter vers une lettre qui commence en haut à gauche : n m r u v w y p (validé)
+3. partir d'une lettre qui finit en haut : après r v w f (validé)
+4. revenir en arrière pour faire un rond : vers a c d g q o s (validé)
+5. les grandes lettres, et les points et barres posés à la fin du mot : h b k t i j x z
+6. les lettres qui finissent mal : après b j k o p q s
+
+Ensuite viendra un mode « naturel », où il choisit lui-même quand lever le stylo. Aujourd'hui, il lie toujours deux lettres dont il connaît la liaison.
+
+`python -m ecriture.liaisons 3` entraîne le groupe, à partir du précédent, et lui fait passer l'examen. `examen` à la fin refait seulement l'examen, `reprise` continue l'entraînement.
+
+L'examen fait 200 tracés par paire. Une paire sous la barre est remesurée sur 2 000 tracés neufs, et c'est cette note qui décide :
+
+- **Lecture.** Les juges doivent lire chaque lettre attachée au moins aussi bien que celles de vraies personnes, mesurées avec les mêmes juges. Cette barre est plafonnée à 95 %. Elle est plus basse pour toutes les lettres (l 92 %, n 80 %, u 49 %), car une lettre sortie de son mot est difficile à lire, même pour un humain.
+- **Raccord.** 95 % des liaisons doivent arriver à l'endroit visé, dans la bonne direction. Le contrôleur en fait refaire une au plus 12 fois.
+
+L'entraînement se suit en direct sur http://127.0.0.1:8766/entrainement : ce qu'il écrit à chaque tour, un vrai pas de correction au ralenti, ses neurones, et ce qui compte pour lui (de combien l'erreur monte quand on lui cache une information). `dedans.py` enregistre ces valeurs.
+
 ## Voir ce qui se passe
 
 Sous le texte écrit, la page montre le réseau au travail, point par point : ce qu'il reçoit, ses 160 neurones, les zones où il hésite à aller, sa décision de lever le stylo, et les corrections du contrôleur. Ce sont ses vraies valeurs (`suivre` dans `reseau.py`).
@@ -70,13 +92,19 @@ Sous le texte écrit, la page montre le réseau au travail, point par point : ce
 | `plan.py` | Le plan de chaque lettre et le contrôle du tracé |
 | `lecteur.py` | Les deux juges |
 | `groupes.py` | L'entraînement par groupes, enregistré dans `modeles/` |
+| `brush.py` | Lit les vrais mots attachés |
+| `liaisons.py` | Le réseau qui attache les lettres |
 | `ecrire.py` | La mise en page, et le choix du réseau pour chaque caractère |
 | `serveur.py`, `site/` | Le site (accueil, écrire, notes neuronales, dans le réseau, explication) et le test à l'œil |
 | `bilan.py` | Prépare la galerie des tracés du réseau seul pour la page des notes (`python -m ecriture.bilan`) |
 | `indications.py` | Indications de forme (0 ovale, 8, o, p, x, s) : servent seulement à trier les tracés pendant l'auto-entraînement (`python -m ecriture.groupes 8 --auto 5`) |
 
-Tests : `python -m pytest tests/test_ecriture.py`
+Tests : `python -m pytest tests/test_ecriture.py tests/test_liaisons.py`
 
 ## Données
 
 [UJI Pen Characters v2](https://archive.ics.uci.edu/dataset/177/uji+pen+characters+version+2), licence CC BY 4.0, téléchargé automatiquement s'il manque : 60 personnes, deux essais par lettre. Le réseau s'entraîne sur toutes et écrit dans le style d'une seule (`PERSONNE` dans `groupes.py`).
+
+Les liaisons sont apprises sur [BRUSH](https://github.com/brownvc/decoupled-style-descriptors) (Kotani, Tellex et Tompkin, ECCV 2020) : 170 personnes, chaque point porte sa lettre. Pour réentraîner, télécharger l'archive depuis leur page et la placer dans `ecriture/brush/brush.zip`.
+
+**Usage non commercial seulement.** Cette condition couvre BRUSH et tout réseau entraîné avec : `modeles/liaisons_*.npz` est donc partagé sous licence [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr).

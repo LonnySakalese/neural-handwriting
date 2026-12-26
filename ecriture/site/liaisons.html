@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liaisons · Labo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+:root { color-scheme:light; --encre:#191919; --gris:#666; --trait:#e4e4e4; --bleu:#257de0; }
+* { box-sizing:border-box; }
+main { max-width:1040px; margin:0 auto; padding:32px 24px 60px; }
+h1 { font-size:22px; font-weight:600; margin:0 0 4px; } h2 { font-size:16px; font-weight:600; margin:0 0 2px; } h3 { font-size:14px; font-weight:600; margin:16px 0 6px; } button[aria-pressed=true] { border-color:var(--encre); font-weight:600; }
+section { margin-top:32px; } a { color:#1b64be; }
+.aide { color:var(--gris); margin:0 0 10px; }
+button { font:inherit; color:inherit; border:1px solid #bbb; border-radius:6px; background:#fff; padding:7px 12px; cursor:pointer; } button:hover { background:#f5f5f5; }
+:focus-visible { outline:2px solid var(--bleu); outline-offset:2px; }
+#etat { font-variant-numeric:tabular-nums; margin:0 0 10px; }
+.avance { height:8px; border-radius:4px; background:#eee; overflow:hidden; } .avance i { display:block; height:100%; width:0; background:var(--bleu); }
+.pas { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:10px; } .pas input { flex:1 1 220px; height:30px; accent-color:var(--encre); }
+#ou { min-width:80px; font-variant-numeric:tabular-nums; }
+#mots { border:1px solid var(--trait); border-radius:6px; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); } #mots svg { width:100%; height:170px; display:block; }
+.courbes { display:grid; grid-template-columns:1fr 1fr; gap:28px; } .courbes > div { min-width:0; }
+.courbe { position:relative; } .courbe svg { display:block; width:100%; height:200px; overflow:visible; } .courbe text { font-size:12px; fill:var(--gris); }
+.bulle { position:absolute; top:0; pointer-events:none; background:#fff; border:1px solid #ccc; border-radius:6px; padding:4px 9px; font-size:13px; white-space:nowrap; } .bulle b { font-size:15px; }
+.table { overflow-x:auto; } table { border-collapse:separate; border-spacing:2px; font-size:13px; font-variant-numeric:tabular-nums; }
+th { font-weight:600; min-width:26px; padding:2px 4px; } td { min-width:46px; height:27px; text-align:center; border-radius:3px; }
+.colonnes { display:grid; grid-template-columns:minmax(0, 1.2fr) minmax(0, 1fr); gap:24px; align-items:start; }
+.cadre { border:1px solid var(--trait); border-radius:6px; } .cadre svg { display:block; width:100%; height:320px; }
+.etapes { list-style:none; margin:0; padding:0; } .etapes li { border-left:3px solid var(--trait); padding:2px 0 2px 12px; margin-bottom:14px; } .etapes b { font-variant-numeric:tabular-nums; }
+.legende { color:var(--gris); font-size:13px; margin:8px 0 0; } .legende span { margin-right:14px; white-space:nowrap; } .legende i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.neurones { display:grid; grid-template-columns:repeat(20, 1fr); gap:3px; } .neurones button { aspect-ratio:1; padding:0; border:0; border-radius:50%; min-width:0; } .neurones button[aria-pressed=true] { outline:2px solid var(--encre); outline-offset:1px; }
+.liste td { text-align:left; padding:2px 14px 2px 0; height:auto; } .liste th { text-align:left; padding-right:14px; }
+.force { display:grid; grid-template-columns:170px 1fr 52px; gap:10px; align-items:center; padding:4px 0; } .force div { height:14px; } .force i { display:block; height:100%; min-width:2px; background:var(--bleu); border-radius:0 4px 4px 0; } .force b { font-weight:600; font-variant-numeric:tabular-nums; }
+details { margin-top:20px; } summary { cursor:pointer; color:var(--gris); padding:6px 0; }
+#carte { display:block; width:100%; height:auto; image-rendering:pixelated; cursor:crosshair; }
+.portes { display:grid; grid-template-columns:repeat(4, 1fr); font-size:13px; color:var(--gris); text-align:center; margin-bottom:4px; }
+#lu { min-height:44px; margin:8px 0; }
+[hidden] { display:none !important; }
+@media (max-width:760px) { .courbes, .colonnes, #mots { grid-template-columns:minmax(0, 1fr); } main { padding:20px 16px; } }
+</style>
+</head>
+<body><main>
+<div class="tete-page"><h1>Liaisons</h1><p class="chapo">Le réseau qui attache les lettres entre elles : son entraînement en direct.</p></div>
+<p class="aide" id="sujet"></p>
+<p id="etat" role="status">Aucun entraînement pour le moment.</p>
+<div id="tout" hidden>
+  <div class="avance"><i id="barre"></i></div>
+  <section>
+    <h2>Ce qu'il écrit</h2>
+    <p class="aide">Les lettres restent les mêmes. Seules les liaisons, en bleu, changent d'un tour à l'autre. Il écrit ici sans contrôleur.</p>
+    <div class="pas"><button type="button" id="lecture">Revoir depuis le début</button><input id="tour" type="range" min="0" value="0" aria-label="Tour d'entraînement"><span id="ou"></span></div>
+    <div id="mots"></div>
+  </section>
+  <section id="ralenti">
+    <h2>Un pas d'apprentissage au ralenti</h2>
+    <p class="aide" id="rsujet"></p>
+    <div class="pas"><button type="button" id="rlecture">Lecture</button><input id="rpoint" type="range" min="0" value="0" aria-label="Point du geste"><span id="rou"></span></div>
+    <div class="colonnes">
+      <div><div class="cadre" id="rdessin"></div>
+        <p class="legende"><span><i style="background:#191919"></i>le vrai geste</span><span><i style="background:#9cc3f3"></i>où il pense aller</span><span><i style="background:#eb6834"></i>le vrai point suivant</span></p></div>
+      <ol class="etapes" id="retapes"></ol>
+    </div>
+    <h3>Les poids que ce pas voulait le plus corriger</h3>
+    <div class="table"><table class="liste" id="rpoids"></table></div>
+  </section>
+  <section id="activite">
+    <h2>Les 160 neurones pendant qu'il trace</h2>
+    <p class="aide">La même liaison, tracée par le réseau. Un rond par neurone : bleu s'il est positif, rouge s'il est négatif, gris s'il est au repos. Clique sur un neurone pour le suivre.</p>
+    <div class="pas"><button type="button" id="alecture">Lecture</button><input id="apoint" type="range" min="0" value="0" aria-label="Point du tracé"><span id="aou"></span></div>
+    <div class="colonnes">
+      <div><div class="cadre" id="adessin"></div><p id="amemoire" class="legende"></p></div>
+      <div><div class="neurones" id="aneurones"></div><h3 id="atitre"></h3><div class="courbe" id="acourbe"></div></div>
+    </div>
+  </section>
+  <section id="poids">
+    <div class="colonnes">
+      <div><h2>Ce qui compte pour lui</h2>
+        <p class="aide">On lui cache une information et on regarde de combien il se trompe en plus. Barre longue : il s'en sert beaucoup. Presque rien : il s'en passe.</p>
+        <div id="influence"></div></div>
+      <div><h2>Est-ce qu'il apprend encore ?</h2>
+        <p class="aide">De combien ses poids changent à chaque tour. Haut : il change beaucoup. Bas : il a presque fini de bouger.</p>
+        <div class="courbe" id="change"></div></div>
+    </div>
+    <details id="brut"><summary>Voir les poids bruts (pour la curiosité, il n'y a rien à y juger à l'œil)</summary>
+    <p class="aide" id="psujet"></p>
+    <div class="pas" role="group" aria-label="Ce que montre l'image"><button type="button" id="pvaleur" aria-pressed="false">Leur valeur</button><button type="button" id="pchange" aria-pressed="true">Ce qui a bougé pendant ce tour</button></div>
+    <div class="portes"><span>laisser entrer</span><span>garder en mémoire</span><span>montrer</span><span>nouveau contenu</span></div>
+    <canvas id="carte" role="img" aria-label="Image des poids de la mémoire, une ligne par entrée, une colonne par neurone et par porte"></canvas>
+    <p class="legende"><span><i style="background:#257de0"></i>positif ou en hausse</span><span><i style="background:#efefef"></i>proche de zéro</span><span><i style="background:#d63a39"></i>négatif ou en baisse</span></p>
+    <p id="lu">Passe la souris sur l'image pour lire un poids.</p>
+    <h3 id="ptitre"></h3>
+    <div class="table"><table class="liste" id="pliste"></table></div>
+    </details>
+  </section>
+  <section class="courbes">
+    <div><h2>Liaisons réussies</h2><p class="aide">Du premier coup, sans contrôleur. Plus c'est haut, mieux c'est.</p><div class="courbe" id="reussite"></div></div>
+    <div><h2>Erreur</h2><p class="aide">L'écart avec les vrais gestes. Seule la descente compte : le nombre peut être négatif.</p><div class="courbe" id="erreur"></div></div>
+  </section>
+  <section>
+    <h2>Chaque paire de lettres</h2>
+    <p class="aide" id="quand"></p>
+    <div class="table"><table id="paires"></table></div>
+  </section>
+</div>
+</main>
+<script src="/commun.js"></script>
+<script>
+(() => {
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const pc = v => Math.round(v * 100) + ' %', nb = v => v.toFixed(2).replace('.', ',');
+let d = null, vu = 0, suivre = true, lecture = 0;
+const el = (parent, nom, attributs = {}, texte) => {
+  const e = nom === 'svg' || parent.namespaceURI === NS ? document.createElementNS(NS, nom) : document.createElement(nom);
+  for (const [k, v] of Object.entries(attributs)) e.setAttribute(k, v);
+  if (texte !== undefined) e.textContent = texte;
+  parent.append(e); return e;
+};
+const ligne = p => 'M' + p.map(q => `${q[0]},${-q[1]}`).join('L');
+const moyenne = o => { const v = Object.values(o); return v.reduce((a, b) => a + b, 0) / v.length; };
+
+function montrerMots() {
+  const h = d.histoire[vu];
+  $('tour').max = d.histoire.length - 1; $('tour').value = vu; $('ou').textContent = `tour ${h.tour} / ${d.tours}`;
+  $('mots').replaceChildren();
+  h.mots.forEach((groupes, i) => {
+    // Le cadre tient compte de tous les tours : le mot ne saute pas quand on avance.
+    let droite = 1;
+    for (const t of d.histoire) { let x = 0; for (const g of t.mots[i]) x += Math.max(...g.corps.concat(...g.reste).map(p => p[0])) + .3; droite = Math.max(droite, x); }
+    const s = el($('mots'), 'svg', { viewBox:`-.5 -2.5 ${droite + .8} 4.2`, role:'img', 'aria-label':`${d.noms[i]}, tour ${h.tour}` });
+    el(s, 'path', { d:`M-.3,0H${droite}`, stroke:'#dbe6f3', 'stroke-width':.03 });
+    let x = 0;
+    for (const g of groupes) {
+      const z = el(s, 'g', { transform:`translate(${x})`, fill:'none', stroke:'#1b2f6b', 'stroke-width':.09, 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+      for (const t of [g.corps, ...g.reste]) el(z, 'path', { d:ligne(t) });
+      for (const [a, b] of g.liens) el(z, 'path', { d:ligne(g.corps.slice(a, b + 1)), stroke:'#257de0', 'stroke-width':.13 });
+      x += Math.max(...g.corps.concat(...g.reste).map(p => p[0])) + .3;
+    }
+  });
+}
+
+function courbe(boite, points, format, maximum, axe = { mot:'tour', n:d.tours }) { // une seule série : le titre la nomme
+  if (!points.length) { boite.replaceChildren(); el(boite, 'p', { class:'aide' }, 'Après le premier tour.'); return; }
+  const L = boite.clientWidth, H = 200, g = 44, b = 24, n = axe.n;
+  const haut = maximum ?? Math.max(...points.map(p => p[1])), bas = maximum ? 0 : Math.min(...points.map(p => p[1])), marge = maximum ? 0 : (haut - bas || 1) * .1;
+  const X = t => g + t / n * (L - g - 52), Y = v => 10 + (haut + marge - v) / (haut - bas + 2 * marge) * (H - b - 10);
+  boite.replaceChildren();
+  const s = el(boite, 'svg', { viewBox:`0 0 ${L} ${H}`, role:'img', tabindex:0, 'aria-label':points.map(p => `${axe.mot} ${p[0]} : ${format(p[1])}`).join(', ') });
+  for (const v of [bas, (bas + haut) / 2, haut]) {
+    el(s, 'path', { d:`M${g},${Y(v)}H${L - 52}`, stroke:'#e4e4e4' }); el(s, 'text', { x:g - 6, y:Y(v) + 4, 'text-anchor':'end' }, format(v));
+  }
+  for (const t of [0, Math.round(n / 2), n]) el(s, 'text', { x:X(t), y:H - 4, 'text-anchor':'middle' }, t === 0 ? axe.mot + ' 0' : t);
+  el(s, 'path', { d:'M' + points.map(p => `${X(p[0])},${Y(p[1])}`).join('L'), fill:'none', stroke:'#257de0', 'stroke-width':2, 'stroke-linejoin':'round' });
+  const fin = points[points.length - 1];
+  el(s, 'circle', { cx:X(fin[0]), cy:Y(fin[1]), r:4, fill:'#257de0' }); el(s, 'text', { x:X(fin[0]) + 8, y:Y(fin[1]) + 4, style:'fill:#191919;font-weight:600' }, format(fin[1]));
+  const repere = el(s, 'path', { stroke:'#999', visibility:'hidden' }), rond = el(s, 'circle', { r:5, fill:'#257de0', stroke:'#fff', 'stroke-width':2, visibility:'hidden' });
+  const bulle = el(boite, 'div', { class:'bulle', hidden:'' });
+  let k = points.length - 1;
+  const lire = i => {
+    k = Math.max(0, Math.min(points.length - 1, i)); const [t, v] = points[k];
+    repere.setAttribute('d', `M${X(t)},10V${H - b}`); rond.setAttribute('cx', X(t)); rond.setAttribute('cy', Y(v));
+    repere.setAttribute('visibility', 'visible'); rond.setAttribute('visibility', 'visible');
+    bulle.hidden = false; bulle.replaceChildren(); el(bulle, 'b', {}, format(v)); bulle.append(` ${axe.mot} ${t}`);
+    bulle.style.left = Math.min(X(t) + 10, L - bulle.offsetWidth) + 'px';
+  };
+  const cacher = () => { bulle.hidden = true; repere.setAttribute('visibility', 'hidden'); rond.setAttribute('visibility', 'hidden'); };
+  s.onpointermove = e => { const x = e.clientX - s.getBoundingClientRect().left; lire(points.reduce((m, p, i) => Math.abs(X(p[0]) - x) < Math.abs(X(points[m][0]) - x) ? i : m, 0)); };
+  s.onfocus = () => lire(k); s.onpointerleave = s.onblur = cacher;
+  s.onkeydown = e => { if (e.key === 'ArrowLeft') lire(k - 1); if (e.key === 'ArrowRight') lire(k + 1); };
+}
+
+const BLEUS = ['#cce3fd', '#b6d5f8', '#9dc8f7', '#84b9f3', '#6aabf1', '#519ced', '#338ced', '#257de0', '#2370cd', '#1b64be'];
+function montrerPaires() {
+  const h = d.histoire.slice(0, vu + 1).filter(t => t.paires).pop(), T = $('paires');
+  $('quand').textContent = `Sur 100 essais, combien arrivent au bon endroit, au tour ${h.tour}. Plus c'est foncé, mieux c'est. À gauche la première lettre, en haut la suivante.`;
+  T.replaceChildren();
+  const tete = el(T, 'tr'); el(tete, 'td'); for (const b of d.apres) el(tete, 'th', { scope:'col' }, b);
+  for (const a of d.avant) {
+    const l = el(T, 'tr'); el(l, 'th', { scope:'row' }, a);
+    for (const b of d.apres) { const v = h.paires[a + b], n = Math.min(9, Math.floor(v * 10)); el(l, 'td', { style:`background:${BLEUS[n]};color:${n > 7 ? '#fff' : '#191919'}`, title:`${a} puis ${b} : ${pc(v)}` }, Math.round(v * 100)); }
+  }
+}
+
+function etat() {
+  const t = d.histoire[d.histoire.length - 1], age = d.maintenant - d.heure, reste = d.tours - t.tour;
+  const premier = d.histoire[0], parTour = t.tour ? (t.secondes - premier.secondes) / t.tour : 0;
+  $('sujet').textContent = `Liaisons, groupe ${d.numero} : ${d.noms.join(', ')}. Il s'exerce sur ${d.liaisons.toLocaleString('fr')} vraies liaisons.`;
+  $('barre').style.width = 100 * t.tour / d.tours + '%';
+  $('etat').textContent = d.phase === 'fini' ? (d.valide ? 'Terminé : groupe validé par les juges.' : 'Terminé : groupe pas encore validé par les juges.')
+    : age > 900 ? 'Arrêté : plus de nouvelles depuis un quart d\'heure.'
+    : d.phase === 'examen' ? 'Entraînement fini. Les juges font passer l\'examen.'
+    : `Tour ${t.tour} sur ${d.tours}` + (parTour ? `, encore ${Math.max(1, Math.round(reste * parTour / 60))} min environ avant l'examen.` : '.');
+}
+/* ---------- Le pas au ralenti ---------- */
+const GESTE = ['dernier mouvement, de côté', 'dernier mouvement, en hauteur', 'stylo posé et creux à atteindre', 'place à laisser à la lettre suivante', 'chemin restant de côté',
+  'position de côté', 'hauteur', 'hauteur restant à monter', 'direction d\'arrivée, de côté', 'direction d\'arrivée, en hauteur'];
+const PORTES = ['laisser entrer', 'garder en mémoire', 'montrer', 'nouveau contenu'], ZONE = ['chance', 'position de côté', 'hauteur', 'largeur', 'hauteur de zone', 'inclinaison'];
+const sortie = j => j < 60 ? `zone ${j % 10 + 1}, ${ZONE[Math.floor(j / 10)]}` : ['continuer', 'lever le stylo', 'finir'][j - 60];
+const alphabet = 'abcdefghijklmnopqrstuvwxyz';
+function nommer(nom, i, j) { // d'où vient ce poids, et où il va
+  const neurone = k => `neurone ${k % 160 + 1}, « ${PORTES[Math.floor(k / 160)]} »`;
+  if (nom === 'W') return [i < 10 ? GESTE[i] : i < 42 ? `fiche de la lettre suivante, case ${i - 9}` : i < 66 ? `fiche de la première lettre, case ${i - 41}` : `neurone ${i - 65}, juste avant`, neurone(j)];
+  if (nom === 'V') return [`neurone ${i + 1}`, sortie(j)];
+  if (nom === 'b') return ['réglage de base', neurone(i)];
+  if (nom === 'bv') return ['réglage de base', sortie(i)];
+  return [`fiche de ${alphabet[i] ? `« ${alphabet[i]} »` : 'réserve'} (${nom === 'C' ? 'quand elle suit' : 'quand elle est première'})`, `case ${j + 1}`];
+}
+const nb4 = v => (v > 0 ? '+' : '') + v.toFixed(4).replace('.', ',');
+function tableau(t, titres, lignes) {
+  t.replaceChildren(); const h = el(t, 'tr'); for (const x of titres) el(h, 'th', { scope:'col' }, x);
+  for (const l of lignes) { const r = el(t, 'tr'); for (const x of l) el(r, 'td', {}, x); }
+}
+function cadrer(boite, points, autres = []) { // dessin d'une liaison, à la bonne échelle
+  const tous = [...points, ...autres], xs = tous.map(p => p[0]), ys = tous.map(p => p[1]), m = .12;
+  const x0 = Math.min(...xs) - m, y0 = Math.min(0, ...ys) - m, l = Math.max(...xs) + m - x0, h = Math.max(...ys) + m - y0, u = Math.max(l / 1.6, h) / 100;
+  boite.replaceChildren();
+  const s = el(boite, 'svg', { viewBox:`${x0} ${-(y0 + h)} ${l} ${h}`, role:'img', 'aria-label':'Liaison en cours' });
+  el(s, 'path', { d:`M${x0 - 9},0H${x0 + l + 9}`, stroke:'#dbe6f3', 'stroke-width':u });
+  return [s, u];
+}
+let rp = 0, ap = 0, choisi = 0;
+function montrerRalenti() {
+  const r = d.histoire[vu].pas; $('ralenti').hidden = !d.histoire.some(h => h.pas) && !d.histoire[0].activite;
+  for (const id of ['rdessin', 'retapes', 'rpoids']) $(id).replaceChildren();
+  $('rlecture').disabled = $('rpoint').disabled = !r;
+  if (!r) { $('rsujet').textContent = 'Au tour 0, il n\'a encore rien corrigé. Avance d\'un tour.'; $('rou').textContent = ''; return; }
+  rp = Math.min(rp, r.points.length - 1); const p = r.points[rp];
+  $('rsujet').textContent = `Le dernier pas de ce tour, sur un vrai « ${r.paire[0]} » lié à un vrai « ${r.paire[1]} ». Le réseau connaît le geste jusqu'ici et doit deviner le point suivant.`;
+  $('rpoint').max = r.points.length - 1; $('rpoint').value = rp; $('rou').textContent = `point ${rp + 1} / ${r.points.length}`;
+  const geste = [...r.points.map(q => q.pos), r.points[r.points.length - 1].vrai], [s, u] = cadrer($('rdessin'), geste);
+  el(s, 'path', { d:ligne(geste), fill:'none', stroke:'#d0d0d0', 'stroke-width':u });
+  p.parts.forEach((v, i) => {
+    if (v < .02) return;
+    const [sx, sy] = p.largeurs[i], c = p.pente[i], a = Math.atan2(2 * c * sx * sy, sx * sx - sy * sy) / 2, m = (sx * sx + sy * sy) / 2, q = Math.hypot((sx * sx - sy * sy) / 2, c * sx * sy);
+    const [x, y] = p.centres[i];
+    el(s, 'ellipse', { cx:x, cy:-y, rx:Math.max(2 * Math.sqrt(m + q), u), ry:Math.max(2 * Math.sqrt(Math.max(m - q, 0)), u), transform:`rotate(${-a * 180 / Math.PI} ${x} ${-y})`, fill:'#257de0', 'fill-opacity':.12 + .45 * v });
+  });
+  el(s, 'path', { d:ligne(geste.slice(0, rp + 1)), fill:'none', stroke:'#191919', 'stroke-width':2 * u, 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+  el(s, 'circle', { cx:p.pos[0], cy:-p.pos[1], r:2 * u, fill:'#191919' });
+  el(s, 'circle', { cx:p.vrai[0], cy:-p.vrai[1], r:2 * u, fill:'#eb6834', stroke:'#fff', 'stroke-width':.6 * u });
+  const moyen = p.parts.reduce((m, v, i) => [m[0] + v * p.centres[i][0], m[1] + v * p.centres[i][1]], [0, 0]), loin = Math.hypot(moyen[0] - p.vrai[0], moyen[1] - p.vrai[1]);
+  const dernier = rp === r.points.length - 1, mieux = r.apres < r.avant;
+  const etape = (titre, texte) => { const l = el($('retapes'), 'li'); el(l, 'b', {}, titre); el(l, 'div', {}, texte); };
+  etape('1. Il prédit', `Il mise sur les zones bleues. Il pense s'arrêter là à ${pc(p.fin)}.`);
+  etape('2. On montre le vrai geste', `Le vrai point est à ${pc(loin)} de la hauteur d'un « x » du milieu de sa prédiction.` + (dernier ? ' Et la liaison finit ici.' : ''));
+  etape('3. On mesure l\'erreur', `${nb(p.erreur)} sur ce point, ${nb(r.avant)} en moyenne sur toute la liaison.`);
+  etape('4. On corrige', `${pc(r.bouges)} des 157 695 poids bougent un tout petit peu, d'après les erreurs des ${r.lot} liaisons du pas.`);
+  etape('5. Il réessaie', `Sur cette liaison, l'erreur passe de ${r.avant.toFixed(3).replace('.', ',')} à ${r.apres.toFixed(3).replace('.', ',')}. ` + (mieux ? 'C\'est un peu mieux.' : 'Elle n\'a pas baissé : le pas aide les 64 liaisons ensemble, pas forcément celle-ci.'));
+  tableau($('rpoids'), ['De', 'Vers', 'Avant', 'Après', 'Correction'], r.poids.map(([nom, i, j, avant, , apres]) => [...nommer(nom, i, j), nb4(avant), nb4(apres), nb4(apres - avant)]));
+}
+
+/* ---------- Les neurones ---------- */
+const teinte = v => { // rouge, gris, bleu : la force va avec l'écart à zéro
+  const f = Math.min(1, Math.abs(v)), c = v < 0 ? [214, 58, 57] : [37, 125, 224];
+  return c.map(x => Math.round(239 + (x - 239) * f));
+};
+function montrerActivite() {
+  const a = d.histoire[vu].activite; $('activite').hidden = !a; if (!a) return;
+  ap = Math.min(ap, a.length - 1); const p = a[ap], trace = [...a.map(q => q.pos), a[a.length - 1].vrai];
+  $('apoint').max = a.length - 1; $('apoint').value = ap; $('aou').textContent = `point ${ap + 1} / ${a.length}`;
+  const [s, u] = cadrer($('adessin'), trace);
+  el(s, 'path', { d:ligne(trace), fill:'none', stroke:'#d0d0d0', 'stroke-width':u });
+  el(s, 'path', { d:ligne(trace.slice(0, ap + 2)), fill:'none', stroke:'#257de0', 'stroke-width':2 * u, 'stroke-linecap':'round', 'stroke-linejoin':'round' });
+  el(s, 'circle', { cx:p.vrai[0], cy:-p.vrai[1], r:2 * u, fill:'#191919' });
+  $('amemoire').textContent = `Il garde ${pc(p.garde)} de sa mémoire et laisse entrer ${pc(p.ecrit)} de nouveau.`;
+  if (!$('aneurones').children.length) p.neurones.forEach((_, i) => { el($('aneurones'), 'button', { type:'button' }).onclick = () => { choisi = i; montrerActivite(); }; });
+  [...$('aneurones').children].forEach((b, i) => {
+    const v = p.neurones[i]; b.style.background = `rgb(${teinte(v * 1.5)})`; b.title = `neurone ${i + 1} : ${nb(v)}`;
+    b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', i === choisi);
+  });
+  $('atitre').textContent = `Neurone ${choisi + 1}, au fil de la liaison`;
+  courbe($('acourbe'), a.map((q, i) => [i + 1, q.neurones[choisi]]), nb, undefined, { mot:'point', n:a.length });
+}
+
+/* ---------- Ce qui compte pour lui ---------- */
+function montrerInfluence() { // même ordre et même échelle à tous les tours : on voit les barres pousser
+  const vues = d.histoire.filter(h => h.influence), h = d.histoire[vu].influence; $('poids').hidden = !vues.length; if (!h) return;
+  const dernier = vues[vues.length - 1].influence, haut = Math.max(...vues.flatMap(x => Object.values(x.influence)));
+  $('influence').replaceChildren();
+  for (const nom of Object.keys(dernier).sort((a, b) => dernier[b] - dernier[a])) {
+    const l = el($('influence'), 'div', { class:'force', title:`Sans ${nom}, l'erreur monte de ${nb(h[nom])}` });
+    el(l, 'span', {}, nom); el(el(l, 'div'), 'i', { style:`width:${Math.max(0, h[nom]) / haut * 100}%` }); el(l, 'b', {}, (h[nom] > 0 ? '+' : '') + nb(h[nom]));
+  }
+}
+
+/* ---------- Les poids ---------- */
+let change = true, lus = null, voulu = 0;
+const boites = new Map(); // tour -> poids, vidé quand un autre entraînement commence
+function chercher(t) {
+  if (!boites.has(t)) boites.set(t, fetch('/liaisons/poids/' + t).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Int16Array(b)));
+  return boites.get(t);
+}
+async function montrerPoids() {
+  const h = d.histoire[vu], n = ++voulu; $('brut').hidden = !h.parties; if (!h.parties || !$('brut').open) return;
+  const bouge = change && vu > 0;
+  $('psujet').textContent = 'L\'image montre les 144 640 poids de la mémoire, un pixel par poids. Une ligne par entrée (de haut en bas : le geste, la lettre suivante, la première lettre, les 160 neurones), une colonne par neurone, pour ses quatre portes.'
+    + (change && !vu ? ' Au tour 0, rien n\'a encore bougé : voici leur valeur.' : '');
+  $('pvaleur').setAttribute('aria-pressed', !change); $('pchange').setAttribute('aria-pressed', change);
+  try {
+    const [a, b] = await Promise.all([chercher(h.tour), bouge ? chercher(d.histoire[vu - 1].tour) : null]);
+    if (n !== voulu) return;
+    lus = []; let o = 0;
+    h.parties.forEach(([nom, l, c, e], k) => {
+      const v = new Float32Array(l * c), ea = bouge ? d.histoire[vu - 1].parties[k][3] : 0;
+      for (let i = 0; i < v.length; i++) v[i] = a[o + i] * e - (bouge ? b[o + i] * ea : 0);
+      o += v.length; lus.push({ nom, l, c, v });
+    });
+    const { l, c, v } = lus.find(x => x.nom === 'W'), cv = $('carte'), g = cv.getContext('2d'); cv.width = c; cv.height = l;
+    const fort = Float32Array.from(v, Math.abs).sort()[Math.floor(v.length * .99)] || 1, im = g.createImageData(c, l);
+    v.forEach((x, i) => { im.data.set([...teinte(x / fort), 255], 4 * i); }); g.putImageData(im, 0, 0);
+    const tous = lus.flatMap(x => { const r = []; x.v.forEach((y, i) => { if (Math.abs(y) > fort) r.push([y, x, i]); }); return r; }).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0])).slice(0, 10);
+    $('ptitre').textContent = bouge ? 'Les 10 poids qui ont le plus bougé pendant ce tour, dans tout le réseau' : 'Les 10 poids les plus forts, dans tout le réseau';
+    tableau($('pliste'), ['De', 'Vers', bouge ? 'Changement' : 'Valeur'], tous.map(([y, x, i]) => [...lieu(x, i), nb4(y)]));
+  } catch { if (n === voulu) { boites.clear(); $('lu').textContent = 'Les poids de ce tour ne sont pas disponibles.'; } }
+}
+const lieu = (x, i) => x.l === 1 ? nommer(x.nom, i, 0) : nommer(x.nom, Math.floor(i / x.c), i % x.c);
+$('carte').onpointermove = e => {
+  if (!lus) return;
+  const x = lus.find(p => p.nom === 'W'), r = $('carte').getBoundingClientRect(), j = Math.min(x.c - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * x.c))), i = Math.min(x.l - 1, Math.max(0, Math.floor((e.clientY - r.top) / r.height * x.l)));
+  const [de, vers] = nommer('W', i, j); $('lu').textContent = `De : ${de}. Vers : ${vers}. ${change && vu ? 'Changement' : 'Valeur'} : ${nb4(x.v[i * x.c + j])}`;
+};
+$('pvaleur').onclick = () => { change = false; montrerPoids(); }; $('pchange').onclick = () => { change = true; montrerPoids(); };
+
+function defiler(bouton, lire, ecrire, fin) { // Lecture / Pause d'un curseur
+  let t = 0; const stop = () => { clearInterval(t); t = 0; $(bouton).textContent = 'Lecture'; };
+  $(bouton).onclick = () => {
+    if (t) return stop();
+    if (lire() >= fin()) ecrire(0);
+    $(bouton).textContent = 'Pause'; t = setInterval(() => { if (lire() < fin()) ecrire(lire() + 1); if (lire() >= fin()) stop(); }, 700);
+  };
+  return stop;
+}
+const finR = () => (d.histoire[vu].pas?.points.length ?? 1) - 1, finA = () => (d.histoire[vu].activite?.length ?? 1) - 1;
+const stopR = defiler('rlecture', () => rp, v => { rp = v; montrerRalenti(); }, finR), stopA = defiler('alecture', () => ap, v => { ap = v; montrerActivite(); }, finA);
+$('rpoint').oninput = () => { stopR(); rp = +$('rpoint').value; montrerRalenti(); };
+$('apoint').oninput = () => { stopA(); ap = +$('apoint').value; montrerActivite(); };
+
+function tout() {
+  montrerMots(); montrerRalenti(); montrerActivite(); montrerInfluence(); montrerPoids(); montrerPaires();
+}
+function courbes() {
+  courbe($('reussite'), d.histoire.filter(t => t.paires).map(t => [t.tour, moyenne(t.paires)]), pc, 1);
+  courbe($('erreur'), d.histoire.filter(t => t.erreur !== undefined).map(t => [t.tour, t.erreur]), nb);
+  courbe($('change'), d.histoire.filter(t => t.tour && t.change !== undefined).map(t => [t.tour, t.change]), v => (v * 100).toFixed(1).replace('.', ',') + ' %');
+}
+$('brut').ontoggle = () => montrerPoids();
+function arreter() { clearInterval(lecture); lecture = 0; $('lecture').textContent = 'Revoir depuis le début'; }
+$('tour').oninput = () => { arreter(); vu = +$('tour').value; suivre = vu === d.histoire.length - 1; tout(); };
+$('lecture').onclick = () => {
+  if (lecture) return arreter();
+  vu = 0; suivre = false; tout(); $('lecture').textContent = 'Pause';
+  lecture = setInterval(() => { if (vu < d.histoire.length - 1) { vu++; tout(); } if (vu === d.histoire.length - 1) { suivre = true; arreter(); } }, 700);
+};
+onresize = () => { if (d) { courbes(); montrerActivite(); } };
+async function relire() {
+  try {
+    const r = await fetch('/liaisons.json' + (d ? '?' + d.heure : ''));
+    if (r.ok) {
+      const n = await r.json(), neuf = !!n.histoire, autre = d && neuf && n.histoire.length < d.histoire.length;
+      if (neuf) d = n; else d.maintenant = n.maintenant; $('tout').hidden = false; etat();
+      if (autre) { arreter(); suivre = true; boites.clear(); }
+      if (neuf) { if (suivre) vu = d.histoire.length - 1; tout(); courbes(); }
+    }
+  } catch { $('etat').textContent = 'Le serveur ne répond pas. Relance Ecrire.bat.'; }
+  setTimeout(relire, 2000);
+}
+relire();
+})();
+</script></body></html>

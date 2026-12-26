@@ -105,11 +105,15 @@ class Entraineur:
         self.lisse.plans = stylo.plans
 
     def lot(self, lot, pas):
+        return self.corriger(assembler(self.stylo, lot, moments=self.moments, avec_virages=self.avec_virages), pas)
+
+    def corriger(self, donnees, pas):
         self.t += 1
-        *pertes, g = self.stylo.perte(assembler(self.stylo, lot, moments=self.moments, avec_virages=self.avec_virages), bruit=self.r)
+        *pertes, g = self.stylo.perte(donnees, bruit=self.r)
         norme = np.sqrt(sum(float((x ** 2).sum()) for x in g.values()))
         if not np.isfinite(norme):
             raise FloatingPointError("gradient invalide")
+        self.gradient = g
         for k, w in self.stylo.p.items():
             x = g[k] * min(1, 1 / (norme + 1e-9))
             self.m[k] = 0.9 * self.m[k] + 0.1 * x
@@ -120,11 +124,11 @@ class Entraineur:
         return sum(pertes)
 
 
-def preparer(numero):
-    """(exemples de chaque lettre, les deux juges). Long : à ne faire qu'une fois pour plusieurs entraînements."""
+def preparer(numero, attachees=()):
+    """(exemples de chaque lettre, les deux juges). `attachees` : d'autres vraies lettres, pour le lecteur seulement. Long : à ne faire qu'une fois pour plusieurs entraînements."""
     lettres = GROUPES[numero - 1] if numero >= MAJUSCULES else "".join(GROUPES[:numero])
     exemples = charger()[1]
-    lecteur = Lecteur(exemples, lettres)
+    lecteur = Lecteur([*exemples, *attachees], lettres)
     print("Lecteur, vraies lettres reconnues :", " ".join(f"{c} {v:.0%}" for c, v in lecteur.reussite.items()), flush=True)
     par_lettre = {c: [x for x in exemples if x[0] == c and (c not in FACONS or FACONS[c](en_traits(x[3], x[4])))]
                   for c in lettres}
