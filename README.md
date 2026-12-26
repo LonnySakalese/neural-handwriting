@@ -5,6 +5,7 @@
 ![The network writing “neural-handwriting” with a pen](docs/images/neural-handwriting.gif)
 
 **[Try it in your browser →](https://lonnysakalese.github.io/neural-handwriting/)** Type a text and the network writes it, with nothing to install.
+The story, failures included: [a handwriting network in pure NumPy, scored against 60 real people](docs/article.md).
 
 **Neural networks that express themselves in strokes: they write with a pen, and they draw their reasoning.**
 

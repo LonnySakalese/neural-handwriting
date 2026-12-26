@@ -5,6 +5,7 @@
 ![Le réseau écrit « neural-handwriting » au stylo](docs/images/neural-handwriting.gif)
 
 **[L'essayer dans le navigateur →](https://lonnysakalese.github.io/neural-handwriting/)** On tape un texte et le réseau l'écrit, sans rien installer.
+L'histoire, échecs compris : [un réseau d'écriture manuscrite en NumPy pur, noté contre 60 vraies personnes](docs/article.fr.md).
 
 **Des réseaux de neurones qui s'expriment par des traits : ils écrivent au stylo, et dessinent leur raisonnement.**
 
