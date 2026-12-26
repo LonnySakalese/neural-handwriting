@@ -685,6 +685,64 @@
       "commande": "python -m morpion.palier3 15"
     },
     {
+      "id": "M5",
+      "date": "2026-12-26",
+      "reseau": "Morpion",
+      "statut": "echec",
+      "titre": "Palier 3, piste 1 : marques floues puis nettes",
+      "question": "Si les marques commencent en taches floues qu'il peut faire glisser, puis se resserrent, apprend-il mieux où marquer qu'avec des marques nettes dès le début (M4) ?",
+      "methode": "Même réseau que M4. Passages 1 à 10 : chaque marque est une tache étalée selon ses notes, de plus en plus serrée (flou 1 → 0,05). Passages 11 à 15 : marques nettes. Mesures et parties toujours avec des marques nettes.",
+      "temoin": "M4 : marques nettes dès le début (39,0 %, 2/20 et 2/20).",
+      "resultats": {
+        "colonnes": [
+          "Mesure",
+          "Fin du flou (passage 10)",
+          "Fin (passage 15, net)",
+          "M4"
+        ],
+        "lignes": [
+          [
+            "Même coup que le moteur, marques nettes",
+            "12,9 %",
+            "37,1 %",
+            "39,0 %"
+          ],
+          [
+            "Erreur d'apprentissage (avec les marques de l'entraînement)",
+            "1,83",
+            "2,42",
+            "2,26"
+          ],
+          [
+            "Gomme : marque effacée → coup changé",
+            "36 %",
+            "4 %",
+            "7 %"
+          ],
+          [
+            "Marques sur le coup qu'il va jouer",
+            "38 % (69 % au passage 2)",
+            "19 %",
+            "0 %"
+          ],
+          [
+            "Le lecteur devine son coup",
+            "42 % (97 % au passage 1)",
+            "19 %",
+            "34 %"
+          ],
+          [
+            "Contre le moteur profondeur 2 / 3",
+            "—",
+            "2/20, 0/20",
+            "2/20, 2/20"
+          ]
+        ]
+      },
+      "conclusion": "Échec pour la force, mais deux leçons. 1) Avec le flou, il invente tout de suite la flèche « je joue ici » : ses marques tombent sur son coup et comptent vraiment (36 % à la gomme). 2) Le flou est un canal caché : avec ses taches il apprend mieux que le témoin lui-même (erreur 1,83), mais rendues nettes elles ne disent presque plus rien (12,9 %) ; la forme de la tache transportait l'information. Au passage au net, tout s'effondre et il réapprend à ignorer ses marques. Question de fond : le marqueur voit toute la grille, il peut donc décider seul et se contenter de pointer son coup ; le dessin devient fidèle mais ne montre pas pourquoi.",
+      "commande": "python -m morpion.palier3 15 --flou"
+    },
+    {
       "id": "P1",
       "date": "",
       "reseau": "Tous",

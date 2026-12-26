@@ -73,6 +73,13 @@ Résultat : il invente bien quelque chose, **montrer des pions** (que le schéma
 Les marques servent peu (une marque effacée ne change le coup que 7 fois sur 100) et ne le rendent pas plus fort (39,0 % contre 37,8 %).
 Limite probable : choisir une case nette donne un signal d'apprentissage trop faible pour découvrir où marquer.
 
+**Piste 1 : marques floues puis nettes** (`python -m morpion.palier3 15 --flou`). Les 10 premiers passages, chaque marque est une tache
+qui se resserre ; les 5 derniers, elle est nette. Avec le flou, il invente tout de suite **la flèche « je joue ici »** (69 % de ses marques
+sur son coup au passage 2, le lecteur devine 97 % de ses coups au passage 1) et ses marques comptent (36 % de coups changés à la gomme).
+Mais le flou est **un canal caché** : avec ses taches il apprend mieux que le témoin, alors que rendues nettes elles ne disent presque plus rien
+(12,9 % du même coup). Au passage au net tout s'effondre ; il finit à 37,1 %, 2/20 et 0/20, sans mieux que les marques nettes dès le début.
+Question de fond : le marqueur voit toute la grille, il peut décider seul et se contenter de pointer son coup.
+
 ## Les mesures du dessin
 
 `mesures.py` applique les mêmes mesures à tous les paliers, en quatre familles :
@@ -119,4 +126,4 @@ Tests : `python -m pytest tests/test_morpion.py`.
 | `palier3.py` | Palier 3 : les marques libres |
 | `mesures.py` | Les quatre familles de mesures |
 
-Le carnet d'expériences du labo (`ecriture/carnet.json`, fiches M1 à M4) garde chaque essai avec sa question, son témoin, ses chiffres et sa conclusion.
+Le carnet d'expériences du labo (`ecriture/carnet.json`, fiches M1 à M5) garde chaque essai avec sa question, son témoin, ses chiffres et sa conclusion.

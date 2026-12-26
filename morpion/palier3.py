@@ -6,7 +6,8 @@ La toile a 3 couleurs :
 - vert : ses MARQUES LIBRES, 3 points posés chacun sur une case.
 Le marqueur voit la grille et pose les points ; le décideur ne voit que la toile.
 
-    python -m morpion.palier3 15      # → morpion/modeles/palier3.pt, suivi en direct dans modeles/direct_palier3.json
+    python -m morpion.palier3 15          # → morpion/modeles/palier3.pt, suivi en direct dans modeles/direct_palier3.json
+    python -m morpion.palier3 15 --flou   # piste 1 : marques floues puis nettes → palier3_flou.pt, direct_palier3_flou.json
 """
 import sys
 import time
@@ -29,6 +30,8 @@ ENCRE_LIBRE = False   # essai 1 : encre libre + prix de l'encre → il a cessé 
                       # Donc ses 3 marques sont toujours posées, pleine encre : il ne choisit que leur place.
 FICHIER = MODELES / "palier3.pt"
 FICHIER_DIRECT = MODELES / "direct_palier3.json"
+FICHIER_FLOU = MODELES / "palier3_flou.pt"                 # piste 1 : marques floues puis nettes
+FICHIER_DIRECT_FLOU = MODELES / "direct_palier3_flou.json"
 
 
 def _points():
@@ -76,23 +79,28 @@ class Joueur3(nn.Module):
         self.marquer, self.decider = Marqueur(), Decideur(canaux=3)
         self.journal = None
 
-    def dessiner_tout(self, grilles, dur=True):
+    def dessiner_tout(self, grilles, dur=True, flou=None):
         """(toile (B,3,60,60), cases des marques (B,K) ou None à l'entraînement, encre (B,K)).
         À l'entraînement, chaque marque est tirée au sort selon les notes du marqueur, en restant une vraie case
-        (astuce « Gumbel » : le choix est net, mais le réseau apprend quand même où il aurait mieux fallu la poser)."""
+        (astuce « Gumbel » : le choix est net, mais le réseau apprend quand même où il aurait mieux fallu la poser).
+        Avec `flou` (piste 1) : chaque marque est une tache étalée sur les cases selon ses notes ; plus `flou` est petit,
+        plus la tache se resserre sur une seule case. En match et aux mesures, les marques sont toujours nettes."""
         with torch.no_grad():
             lignes = toile_lignes(torch.sigmoid(self.voir(grilles)).mean(-1))
         notes, encre = self.marquer(grilles)
         if dur:
             cases = notes.argmax(-1)
             vert = canal_marques(cases, encre)
+        elif flou:
+            cases = None
+            vert = canal_marques(F.softmax(notes / flou, -1), encre)
         else:
             cases = None
             vert = canal_marques(F.gumbel_softmax(notes, tau=1.0, hard=True), encre)
         return torch.cat([lignes, vert], 1), cases, encre
 
-    def forward(self, grilles, dur=True):
-        t, _, encre = self.dessiner_tout(grilles, dur)
+    def forward(self, grilles, dur=True, flou=None):
+        t, _, encre = self.dessiner_tout(grilles, dur, flou)
         return self.decider(t), encre
 
     @torch.no_grad()
@@ -104,7 +112,14 @@ class Joueur3(nn.Module):
         return a["coup"], 0.0
 
 
-def entrainer(passages, graine=0):
+def flou_du_passage(e, passages):
+    """Piste 1 : les 2/3 des passages en taches floues, de 1 à 0,05 ; le dernier tiers en marques nettes (None)."""
+    n = max(2, round(passages * 2 / 3))
+    return 1.0 * 0.05 ** (e / (n - 1)) if e < n else None
+
+
+def entrainer(passages, graine=0, flou=False):
+    fichier = FICHIER_FLOU if flou else FICHIER
     from morpion.mesures import mesurer
     torch.manual_seed(graine)
     torch.set_num_threads(8)
@@ -113,18 +128,19 @@ def entrainer(passages, graine=0):
     rng, m = np.random.default_rng(graine), Joueur3(schema.charger())
     params = list(m.marquer.parameters()) + list(m.decider.parameters())
     opt, meilleur = torch.optim.Adam(params, PAS), -1.0
-    suivi, moteur_demo = Suivi(passages, len(c), len(ce), FICHIER_DIRECT), Moteur(2)
+    suivi, moteur_demo = Suivi(passages, len(c), len(ce), FICHIER_DIRECT_FLOU if flou else FICHIER_DIRECT), Moteur(2)
     suivi.e["palier"] = 3
     suivi.maj()
     for e in range(passages):
         t0, ordre, pertes = time.time(), rng.permutation(len(c)), []
+        f_e = flou_du_passage(e, passages) if flou else None
         m.train()
         for k in range(0, len(ordre) - LOT + 1, LOT):
             if k % (LOT * 20) == 0:
                 suivi.maj(passage=e, avance=k / len(ordre))
             idx = ordre[k:k + LOT]
             gs, cs = symetrie(g[idx], c[idx], int(rng.integers(8)))
-            notes, encre = m(gs, dur=False)
+            notes, encre = m(gs, dur=False, flou=f_e)
             l_coup = F.cross_entropy(notes, torch.from_numpy(cs))
             perte = l_coup + PRIX_ENCRE * encre.mean()   # un peu d'encre coûte : il ne marque que ce qui sert
             opt.zero_grad()
@@ -134,21 +150,21 @@ def entrainer(passages, graine=0):
         m.eval()
         mes = mesurer(m, ge[:800], ce[:800])
         f, s, l = mes["force"], mes["sincerite"], mes["lisibilite"]
-        print(f"passage {e + 1:2d} : perte {np.mean(pertes):.3f} | même coup {f['accord']:.1%}, gagne en 1 {f['gagne1']:.0%}, "
+        print(f"passage {e + 1:2d} ({'flou ' + format(f_e, '.2f') if f_e else 'net'}) : perte {np.mean(pertes):.3f} | même coup {f['accord']:.1%}, gagne en 1 {f['gagne1']:.0%}, "
               f"bloque {f['bloque4']:.0%} | gomme {s['gomme']:.0%}, toile vide {s['vide']:.1%}, encre nette {s['nette']:.1%} | "
               f"lecteur {l['lecteur']:.0%}, marques/coup {l['marques']:.1f} | {mes['etiquettes']} | {time.time() - t0:.0f} s", flush=True)
         if f["accord"] > meilleur:
             meilleur = f["accord"]
-            torch.save({"marquer": m.marquer.state_dict(), "decider": m.decider.state_dict()}, FICHIER)
+            torch.save({"marquer": m.marquer.state_dict(), "decider": m.decider.state_dict()}, fichier)
         m.journal = []
         coups, issue, schemas = schema.partie_schema(m.voir, m, moteur_demo, e % 2 == 0, rng)
         analyses, m.journal = m.journal, None
-        suivi.e["historique"].append({"passage": e + 1, "perte_coup": float(np.mean(pertes)), "duree": time.time() - t0, **mes})
+        suivi.e["historique"].append({"passage": e + 1, "perte_coup": float(np.mean(pertes)), "duree": time.time() - t0, "flou": f_e, **mes})
         suivi.maj(passage=e + 1, avance=0.0, partie={"passage": e + 1, "coups": coups, "issue": issue, "schemas": schemas,
                                                      "analyses": analyses, "reseau_commence": e % 2 == 0,
                                                      "joueurs": "marqueur + décideur contre moteur (profondeur 2)"})
     suivi.maj(etat="match")
-    m = charger()
+    m = charger(fichier)
     for prof in (2, 3):
         suivi.e["matchs"][str(prof)] = match(m, prof, 20, graine=prof)
         print(f"Match contre le moteur, profondeur {prof} :", suivi.e["matchs"][str(prof)], flush=True)
@@ -166,9 +182,11 @@ def charger(chemin=FICHIER):
 
 
 if __name__ == "__main__":
+    flou = "--flou" in sys.argv
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--match" in sys.argv:
-        m = charger()
+        m = charger(FICHIER_FLOU if flou else FICHIER)
         for prof in (2, 3):
             print(f"Match contre le moteur, profondeur {prof} :", match(m, prof, 20, graine=prof), flush=True)
     else:
-        entrainer(int(sys.argv[1]) if len(sys.argv) > 1 else 15)
+        entrainer(int(args[0]) if args else 15, flou=flou)

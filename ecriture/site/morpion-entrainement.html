@@ -31,7 +31,7 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
 <body>
 <main class="large">
   <div class="tete-page"><h1>Entraînement morpion</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
-  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a></nav>
+  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a><a href="?quoi=palier3_flou" id="o-palier3_flou">Palier 3 · piste 1 : floues puis nettes</a></nav>
 
   <div class="haut-mo">
     <section class="carte mo">
@@ -79,9 +79,9 @@ const pc = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
 const virgule = (v, n = 2) => v.toFixed(n).replace('.', ',');
 const ETATS = { apprentissage: ['Apprentissage en cours', true], match: ['Matchs contre le moteur', true], fini: ['Terminé', false] };
 let derniere = null, anim = null, vu = 0;
-const QUOI = new URLSearchParams(location.search).get('quoi'), P3 = QUOI === 'palier3', P2 = QUOI === 'palier2' || P3, DESSIN = QUOI === 'dessin' || P2, SCHEMA = QUOI === 'schema';
+const QUOI = new URLSearchParams(location.search).get('quoi'), P3 = QUOI === 'palier3' || QUOI === 'palier3_flou', P2 = QUOI === 'palier2' || P3, DESSIN = QUOI === 'dessin' || P2, SCHEMA = QUOI === 'schema';
 let vueSchema = 'dessin';
-($(SCHEMA ? 'o-schema' : P3 ? 'o-palier3' : P2 ? 'o-palier2' : 'o-temoin') || {}).classList?.add('actif');
+($(SCHEMA ? 'o-schema' : P3 ? 'o-' + QUOI : P2 ? 'o-palier2' : 'o-temoin') || {}).classList?.add('actif');
 if (SCHEMA) {
   $('chapo').textContent = "Palier 1 : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code. Se met à jour toute seule.";
   document.querySelector('#k-accord').previousElementSibling.textContent = 'Positions parfaites';
@@ -116,6 +116,7 @@ const nomCase = i => 'ABCDEFGHIJKLMNO'[i % N] + (N - Math.floor(i / N));
 const NOMS_ETIQ = { gagne: 'la case qui gagne', bloque: 'la case qui bloque un 4', 'trou de son 3': 'le trou de son 3', 'trou du 3 adverse': 'le trou du 3 adverse', croisement: 'un croisement de lignes', pion: 'un pion déjà posé', autre: 'rien de connu' };
 if (P3) {
   $('chapo').textContent = "Palier 3 : en plus du schéma des lignes, il pose 3 marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu'il invente. Se met à jour toute seule.";
+  if (QUOI === 'palier3_flou') $('chapo').textContent = "Palier 3, piste 1 : pendant les 10 premiers passages, ses marques sont des taches floues qu'il peut faire glisser, puis elles se resserrent ; les 5 derniers passages, elles sont nettes. Les mesures et les parties utilisent toujours des marques nettes.";
   document.querySelector('#k-accord').previousElementSibling.textContent = 'Même coup que le moteur';
   $('l-resultat').textContent = 'Le lecteur devine son coup';
   $('explique-kpi').innerHTML = "<b>Même coup que le moteur</b> : sa force (témoin sans dessin : 46,8 % ; lignes seules, palier 2 : 37,8 %). <b>Le lecteur devine son coup</b> : un programme tout simple regarde le dessin et parie sur la marque verte la plus appuyée. Plus c'est haut, plus le dessin dit clairement ce qu'il va faire.";
@@ -175,7 +176,7 @@ function rejouer(partie) {
 }
 
 function afficher(e) {
-  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
+  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' + (QUOI === 'palier3_flou' ? ' --flou' : '') : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
   const [nom, vive] = ETATS[e.etat] || [e.etat, false], silence = vive && Date.now() / 1000 - e.maj > 300;
   $('etat').className = 'etat-mo' + (vive && !silence ? ' vive' : '');
   $('etat-texte').textContent = silence ? 'Sans nouvelles depuis plus de 5 min' : nom;
@@ -219,7 +220,7 @@ function afficher(e) {
         Object.entries(e.matchs).map(([p, r]) => `<tr><td>profondeur ${p}</td><td class="num gagne">${r.gagnees}</td><td class="num">${r.nulles}</td><td class="num">${r.perdues}</td></tr>`).join('') + '</tbody></table>' : '') +
       `<p class="explique">Passage ${d.passage}, sur 800 positions jamais vues. Palier 2 : les mêmes mesures sur le décideur qui ne voit que les lignes.</p>`;
     $('passages').innerHTML = `<table class="donnees"><thead><tr><th>Passage</th><th class="num">Même coup</th><th class="num">Lecteur</th><th class="num">Gomme</th><th class="num">Toile vide</th><th class="num">Durée</th></tr></thead><tbody>` +
-      h.slice().reverse().slice(0, 8).map(x => `<tr><td>${x.passage}</td><td class="num">${pc(x.force.accord)}</td><td class="num">${pc(x.lisibilite.lecteur)}</td><td class="num">${pc(x.sincerite.gomme || 0)}</td><td class="num">${pc(x.sincerite.vide)}</td><td class="num">${Math.round(x.duree)} s</td></tr>`).join('') + '</tbody></table>';
+      h.slice().reverse().slice(0, 8).map(x => `<tr><td>${x.passage}${x.flou ? ` <span class="petit">(flou ${virgule(x.flou)})</span>` : ''}</td><td class="num">${pc(x.force.accord)}</td><td class="num">${pc(x.lisibilite.lecteur)}</td><td class="num">${pc(x.sincerite.gomme || 0)}</td><td class="num">${pc(x.sincerite.vide)}</td><td class="num">${Math.round(x.duree)} s</td></tr>`).join('') + '</tbody></table>';
   } else if (SCHEMA && h.length) {
     const d = h[h.length - 1], best = h.reduce((a, x) => x.parfaits > a.parfaits ? x : a), r4 = x => (x.rappel[0][2] + x.rappel[1][2]) / 2;
     const moy = x => x.precision.flat().reduce((s, v) => s + v, 0) / 6;
