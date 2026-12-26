@@ -9,7 +9,7 @@
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Tableau de bord</h1><p class="chapo">Le labo d'un coup d'œil : l'écriture au stylo (réseau seul, sans contrôleur) et la pensée dessinée au morpion.</p></div>
+  <div class="tete-page"><h1>Tableau de bord</h1></div>
 
   <div class="tableau">
     <section class="carte panneau s7">
@@ -18,7 +18,7 @@
         <div><b class="grand-chiffre" id="k-moy">…</b><span>réseau seul, moyenne des caractères<br><span id="k-humains"></span></span></div>
         <div><b class="grand-chiffre" id="k-ok" style="color:var(--vert)">…</b><span>à 95 % ou plus</span></div>
         <div><b class="grand-chiffre" id="k-ko" style="color:var(--rouge)">…</b><span>sous 95 %</span></div>
-        <div><b class="grand-chiffre" id="k-pire">…</b><span>le plus faible</span></div>
+        <div><b class="grand-chiffre" id="k-pire" style="white-space:nowrap">…</b><span>le plus faible</span></div>
       </div>
       <div class="bande" id="bande"></div>
       <div class="boutons" style="justify-content:space-between;margin-top:10px">
@@ -45,8 +45,8 @@
 
     <section class="carte panneau s5">
       <div class="titre-panneau"><h2>Les quatre réseaux</h2></div>
-      <table class="donnees">
-        <thead><tr><th>Réseau</th><th class="num">Caract.</th><th class="num">Réseau seul</th><th class="num">Niveau humain</th><th>Le plus faible</th></tr></thead>
+      <table class="donnees serre">
+        <thead><tr><th>Réseau</th><th class="num">Caract.</th><th class="num">Réseau seul</th><th class="num">Niveau humain</th><th>Pire</th></tr></thead>
         <tbody id="reseaux"></tbody>
       </table>
       <p class="aide" style="margin:10px 0 0">Chaque réseau : LSTM de 160 neurones, mélange de 10 gaussiennes, environ 158 000 paramètres.</p>
@@ -54,7 +54,7 @@
 
     <section class="carte panneau s12">
       <div class="titre-panneau"><h2>Pensée dessinée · morpion à 5</h2><a href="/morpion-entrainement">Voir les étapes →</a></div>
-      <p class="aide" style="margin:0 0 10px">Une IA de morpion coupée en deux : une partie dessine, l'autre décide en ne voyant que le dessin. Le dessin dit-il vraiment ce qui décide le coup ? <a href="/morpion">Jouer contre le moteur</a> · <a href="/carnet">Toutes les fiches</a></p>
+      <p class="aide" style="margin:0 0 10px">Une partie du réseau dessine, l'autre décide en ne voyant que le dessin.</p>
       <table class="donnees">
         <thead><tr><th>Étape</th><th>Ce que voit le décideur</th><th class="num">Même coup que le moteur</th><th class="num">Contre profondeur 2</th><th>Ce qu'on en retient</th></tr></thead>
         <tbody id="morpion-etapes"></tbody>
@@ -97,7 +97,7 @@ infos().then(d => {
   $('reseaux').innerHTML = FAMILLES.map(([nom], k) => {
     const l = seul.filter(([c]) => famille(c) === k); if (!l.length) return '';
     const pire = l.reduce((a, x) => x[1] < a[1] ? x : a);
-    return `<tr><td>${nom}</td><td class="num">${l.length}</td><td class="num" style="color:${teinte(moyenne(l.map(([, v]) => v))).fort}">${pc1(moyenne(l.map(([, v]) => v)))}</td><td class="num">${l.some(([c]) => c in humains) ? `${l.filter(([c, v]) => c in humains && v >= humains[c]).length} / ${l.filter(([c]) => c in humains).length}` : '—'}</td><td><a href="/notes#${encodeURIComponent(pire[0])}">${pire[0]}</a> <span class="num" style="color:${teinte(pire[1]).fort}">${pc(pire[1])}</span></td></tr>`;
+    return `<tr><td>${nom}</td><td class="num">${l.length}</td><td class="num" style="color:${teinte(moyenne(l.map(([, v]) => v))).fort}">${pc1(moyenne(l.map(([, v]) => v)))}</td><td class="num">${l.some(([c]) => c in humains) ? `${l.filter(([c, v]) => c in humains && v >= humains[c]).length} / ${l.filter(([c]) => c in humains).length}` : '—'}</td><td style="white-space:nowrap"><a href="/notes#${encodeURIComponent(pire[0])}">${pire[0]}</a> <span class="num" style="color:${teinte(pire[1]).fort}">${pc(pire[1])}</span></td></tr>`;
   }).join('');
 });
 

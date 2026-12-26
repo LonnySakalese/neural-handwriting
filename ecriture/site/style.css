@@ -40,9 +40,6 @@ code { background: var(--panneau-2); border: 1px solid var(--ligne); border-radi
 .menu a:hover { background: var(--cote-2); color: #fff; }
 .menu a[aria-current=page] { background: #2c3550; color: #fff; }
 .menu a[aria-current=page] svg { opacity: 1; }
-.etat-cote { margin-top: auto; background: var(--cote-2); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: #b8bcc6; text-decoration: none; display: block; }
-.etat-cote b { color: #fff; font-weight: 600; }
-.etat-cote:hover { background: #2c3040; }
 .pastille { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gris-2); margin-right: 6px; vertical-align: 1px; }
 .pastille.vive { background: #3ccf7a; box-shadow: 0 0 0 0 rgba(60, 207, 122, .6); animation: pouls 1.6s infinite; }
 .pastille.ok { background: #3ccf7a; } .pastille.ko { background: #e5534b; } .pastille.attente { background: #e0a43a; }
@@ -53,8 +50,7 @@ code { background: var(--panneau-2); border: 1px solid var(--ligne); border-radi
   .app { grid-template-columns: minmax(0, 1fr); }
   .cote { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; gap: 8px; }
   .menu { display: flex; overflow-x: auto; flex: 1 1 100%; } .menu a span { white-space: nowrap; }
-  .etat-cote { margin: 0; flex: 1 1 100%; }
-  .large { padding: 16px; }
+    .large { padding: 16px; }
 }
 
 /* ---------- En-tête de page ---------- */
@@ -79,6 +75,7 @@ code { background: var(--panneau-2); border: 1px solid var(--ligne); border-radi
 table.donnees { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 table.donnees th, table.donnees td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--ligne); }
 table.donnees th { font-size: 12px; color: var(--gris); font-weight: 600; }
+table.donnees.serre th, table.donnees.serre td { padding: 7px 5px; }
 table.donnees td.num, table.donnees th.num { text-align: right; white-space: nowrap; font-family: var(--mono); }
 
 /* ---------- Boutons et champs ---------- */

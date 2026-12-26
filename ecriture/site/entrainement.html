@@ -9,7 +9,7 @@
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Entraînement</h1><p class="chapo">Suivi en direct de <code>python -m ecriture.groupes</code>, avec ce qui se passe à chaque instant. Mise à jour toutes les 2 secondes.</p></div>
+  <div class="tete-page"><h1>Entraînement</h1></div>
 
   <section class="carte panneau" id="rien" hidden>
     <h2 style="margin-bottom:8px">Aucun entraînement suivi</h2>
@@ -19,7 +19,6 @@
       <tr><td><code>python -m ecriture.groupes 7 40</code></td><td>reprend le groupe 7 au tour 40, en apprentissage fin</td></tr>
       <tr><td><code>python -m ecriture.groupes 2 10 f</code></td><td>reprend le groupe 2 au tour 10, et travaille d'abord le f seul</td></tr>
     </table>
-    <p class="aide" style="margin-top:10px">Un entraînement ne remplace un réseau validé que s'il passe l'examen. Les essais de chaque tour vont dans <code>modeles/essais/</code>.</p>
   </section>
 
   <div id="suivi" hidden>
@@ -51,25 +50,21 @@
         <div id="c-seul"></div>
         <h3 style="margin:12px 0 4px">Erreur moyenne par tour</h3>
         <div id="c-perte"></div>
-        <p class="aide" style="margin:8px 0 0">L'erreur doit descendre : le réseau est de moins en moins surpris par les vrais gestes. La note seul doit monter vers la ligne verte (95 %).</p>
       </section>
 
       <section class="carte panneau s12">
         <div class="titre-panneau"><h2>Chaque lettre, tour après tour</h2><p class="degrade"><span>0 %</span><i aria-hidden="true"></i><span>100 %</span></p></div>
         <div class="chaleur" id="chaleur"></div>
-        <p class="aide" style="margin:8px 0 0">Note du réseau seul (100 tracés par lettre). Une ligne qui reste rouge : la lettre bloque. Une case qui redevient rouge : il a oublié en apprenant une autre lettre.</p>
       </section>
 
       <section class="carte panneau s7">
         <div class="titre-panneau"><h2>Ce qu'il écrit maintenant</h2><span class="aide" id="traces-tour"></span></div>
         <div class="traces" id="traces"></div>
-        <p class="aide" style="margin:8px 0 0">Un tracé par lettre, sans contrôleur, avec les poids de la fin du dernier tour. La couleur est la note du tour.</p>
       </section>
 
       <section class="carte panneau s5">
         <div class="titre-panneau"><h2>Qui revient le plus souvent</h2></div>
         <div class="besoins" id="besoins"></div>
-        <p class="aide" style="margin:8px 0 0">Part de chaque lettre dans les lots de ce tour. Après chaque test, une lettre ratée revient plus souvent : c'est la correction ciblée.</p>
       </section>
 
       <section class="carte panneau s6">

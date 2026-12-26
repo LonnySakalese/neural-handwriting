@@ -33,7 +33,7 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Pensée dessinée</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
+  <div class="tete-page"><h1>Pensée dessinée</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur.</p></div>
   <nav class="onglets-mo" aria-label="Étapes"><a href="?" id="o-temoin">1 · Témoin sans dessin</a><a href="?quoi=schema" id="o-schema">2 · Dessiner ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">3 · Jouer sur son schéma</a><a href="?quoi=palier3" id="o-p3">4 · Marques libres</a></nav>
   <nav class="onglets-mo sous" id="essais-p3" aria-label="Essais des marques libres" hidden><span>Essais :</span><a href="?quoi=palier3" id="o-palier3">nettes dès le début</a><a href="?quoi=palier3_flou" id="o-palier3_flou">floues puis nettes</a><a href="?quoi=palier3_flou_sans_fleche" id="o-palier3_flou_sans_fleche">flèche interdite</a><a href="?quoi=palier3_flou_penalite" id="o-palier3_flou_penalite">flèche pénalisée</a></nav>
 
@@ -48,7 +48,7 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
         <div><span id="l-resultat">Erreur sur le résultat</span><b id="k-resultat">—</b></div>
         <div><span>Positions</span><b id="k-positions">—</b></div>
       </div>
-      <p class="explique" id="explique-kpi"><b>Même coup que le moteur</b> : sur des positions qu'il n'a jamais vues, combien de fois il choisit la même case que son professeur. Au hasard, ce serait environ 2 %. <b>Erreur sur le résultat</b> : à quel point il se trompe en devinant qui va gagner (0 = parfait, 1 = il ne devine rien).</p>
+      <p class="explique" id="explique-kpi"><b>Même coup que le moteur</b> : sur des positions jamais vues (au hasard : environ 2 %). <b>Erreur sur le résultat</b> : 0 = il devine parfaitement qui gagne, 1 = il ne devine rien.</p>
     </section>
     <section class="carte mo">
       <h2>Même coup que le moteur, à chaque passage</h2>
@@ -65,7 +65,7 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
       <div class="legende-partie"><span id="qui"></span><span class="issue" id="issue"></span><span id="vues" class="puces" hidden style="flex-basis:100%"><button type="button" class="puce" data-vue="dessin">Son dessin</button><button type="button" class="puce" data-vue="corrige">Le corrigé</button></span><span class="pas-mo"><button type="button" class="puce" id="avant">◀</button><button type="button" class="puce" id="apres">▶</button><button type="button" class="puce" id="rejouer">Rejouer</button></span></div>
       <p class="explique" id="explique-dessin" hidden>Les traits orange sont <b>le dessin que le réseau a fait juste avant de jouer</b> le coup encadré. Son décideur n'a vu que ce dessin, jamais la grille. Plus un trait est foncé, plus l'encre est forte.</p>
       <p class="explique" id="detail-coup"></p>
-      <p class="explique">Croix et ronds : <b style="color:var(--encre)">bleu = le réseau</b>, noir = le moteur. Les numéros donnent l'ordre des coups. Après chaque passage, le réseau joue une nouvelle partie.</p>
+      <p class="explique"><b style="color:var(--encre)">Bleu = le réseau</b>, noir = le moteur. Les numéros donnent l'ordre des coups.</p>
     </section>
     <section class="carte mo">
       <h2 id="titre-matchs">Matchs finaux contre le moteur</h2>
@@ -89,7 +89,7 @@ let vueSchema = 'dessin';
 ($(SCHEMA ? 'o-schema' : P3 ? 'o-' + QUOI : P2 ? 'o-palier2' : 'o-temoin') || {}).classList?.add('actif');
 if (P3) { $('o-p3').classList.add('actif'); $('essais-p3').hidden = false; }
 if (SCHEMA) {
-  $('chapo').textContent = "Palier 1 : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code. Se met à jour toute seule.";
+  $('chapo').textContent = "Palier 1 : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code.";
   document.querySelector('#k-accord').previousElementSibling.textContent = 'Positions parfaites';
   $('l-resultat').textContent = 'Lignes de 4 bien vues';
   $('explique-kpi').innerHTML = "<b>Positions parfaites</b> : sur des positions jamais vues, la part où il a dessiné exactement toutes les lignes de 3 et de 4, sans trait en trop. <b>Lignes de 4 bien vues</b> : sur toutes les lignes de 4 pions (les plus urgentes), combien il en dessine.";
@@ -101,12 +101,12 @@ if (SCHEMA) {
 function majVues() { document.querySelectorAll('[data-vue]').forEach(b => b.setAttribute('aria-pressed', b.dataset.vue === vueSchema)); }
 majVues();
 if (DESSIN) {
-  $('chapo').textContent = "Étape 2 : une partie du réseau dessine, l'autre décide en ne regardant que le dessin. Se met à jour toute seule.";
+  $('chapo').textContent = "Étape 2 : une partie du réseau dessine, l'autre décide en ne regardant que le dessin.";
   $('l-resultat').textContent = 'Premier choix sur une case prise';
   $('explique-kpi').innerHTML = "<b>Même coup que le moteur</b> : comme à l'étape 1 (le témoin sans dessin est monté à 46,8 %). <b>Premier choix sur une case prise</b> : le décideur ne voit pas la grille, seulement le dessin ; s'il veut jouer sur une case déjà prise, c'est que le dessin ne lui a pas tout dit.";
   $('explique-dessin').hidden = false;
   if (P2) {
-    $('chapo').textContent = "Palier 2 : le schéma du palier 1 (figé) dessine les lignes ; le décideur joue en ne regardant que ce dessin, jamais la grille. Se met à jour toute seule.";
+    $('chapo').textContent = "Palier 2 : le schéma du palier 1 (figé) dessine les lignes ; le décideur joue en ne regardant que ce dessin, jamais la grille.";
     $('explique-dessin').innerHTML = "Les traits sont <b>tout ce que le décideur a vu</b> avant de jouer le coup encadré : <b style='color:#2f55c0'>bleu</b> = les lignes du réseau, <b style='color:#d0402b'>rouge</b> = celles du moteur. Les pions ne sont pas dessinés.";
     $('vues').hidden = false;
     document.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { vueSchema = b.dataset.vue; majVues(); if (derniere) plateau(derniere, vu); });
@@ -121,7 +121,7 @@ function dessinsParCoup(partie, liste = partie.dessins) {
 const nomCase = i => 'ABCDEFGHIJKLMNO'[i % N] + (N - Math.floor(i / N));
 const NOMS_ETIQ = { gagne: 'la case qui gagne', bloque: 'la case qui bloque un 4', 'trou de son 3': 'le trou de son 3', 'trou du 3 adverse': 'le trou du 3 adverse', croisement: 'un croisement de lignes', pion: 'un pion déjà posé', autre: 'rien de connu' };
 if (P3) {
-  $('chapo').textContent = "Palier 3 : en plus du schéma des lignes, il pose 3 marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu'il invente. Se met à jour toute seule.";
+  $('chapo').textContent = "Palier 3 : en plus du schéma des lignes, il pose 3 marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu'il invente.";
   if (QUOI === 'palier3_flou_penalite') $('chapo').textContent = "Palier 3, flèche pénalisée : comme la piste 1 (floues puis nettes), mais le dessinateur paie quand il marque sur son coup ou juste à côté. Rien n'est effacé : le décideur voit le dessin tel quel. Pour que ses marques servent, il doit montrer autre chose que « je joue ici ».";
   else if (QUOI === 'palier3_flou_sans_fleche') $('chapo').textContent = "Palier 3, flèche interdite : comme la piste 1 (floues puis nettes), mais à l'entraînement une marque posée sur le coup à jouer est effacée. Il ne peut plus dire seulement « je joue ici » : il doit montrer autre chose.";
   else if (QUOI === 'palier3_flou') $('chapo').textContent = "Palier 3, piste 1 : pendant les 10 premiers passages, ses marques sont des taches floues qu'il peut faire glisser, puis elles se resserrent ; les 5 derniers passages, elles sont nettes. Les mesures et les parties utilisent toujours des marques nettes.";

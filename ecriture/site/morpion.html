@@ -32,7 +32,7 @@
 </head>
 <body>
 <main class="large">
-  <div class="tete-page"><h1>Morpion à 5</h1><p class="chapo">Comme le morpion à 3, mais il faut aligner 5. Démo sans réseau : un moteur classique gribouille ce qu'il pense avant de jouer.</p></div>
+  <div class="tete-page"><h1>Morpion à 5</h1></div>
   <div class="jeu">
     <div class="papier"><svg id="grille" viewBox="0 0 566 566" role="img" aria-label="Grille de morpion"></svg></div>
     <section class="carte reflexion">
@@ -52,7 +52,7 @@
         <label>Profondeur <select id="profondeur"><option value="2">2 (facile)</option><option value="3">3</option><option value="4" selected>4 (fort)</option></select></label>
         <label><input type="checkbox" id="montrer" checked> Montrer sa pensée</label>
       </div>
-      <p class="encart">Ici, aucun réseau : le moteur compte, pour chaque groupe de 5 cases alignées, combien de croix ou de ronds il contient, puis regarde quelques coups à l'avance. Ce qu'il dessine est ce qu'il a vraiment calculé : ses 3 meilleures cases, gribouillées (1 = son choix), la ligne qu'il construit, tes alignements qu'il juge dangereux et ta meilleure réponse selon lui. Les traits imitent un stylo avec du code ; plus tard, c'est le réseau d'écriture qui les tracera.</p>
+      <p class="encart">Aucun réseau ici : le moteur évalue chaque groupe de 5 cases et regarde quelques coups à l'avance. Il gribouille ses 3 meilleures cases (1 = son choix), sa ligne, tes alignements dangereux et ta meilleure réponse.</p>
     </section>
   </div>
 </main>

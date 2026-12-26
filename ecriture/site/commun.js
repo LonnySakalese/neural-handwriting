@@ -1,4 +1,4 @@
-/* Le labo d'écriture : ce que toutes les pages partagent (menu, état de l'entraînement, appels au serveur, feuille de cahier). */
+/* Ce que toutes les pages partagent : menu, appels au serveur, feuille de cahier. */
 const $ = id => document.getElementById(id);
 
 const ICONES = {
@@ -31,83 +31,21 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   const ici = location.pathname.replace(/\/$/, '') || '/';
   const app = document.createElement('div'), cote = document.createElement('aside'), contenu = document.createElement('div');
   app.className = 'app'; cote.className = 'cote'; contenu.className = 'contenu';
-  cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>neural-handwriting<small>écriture · morpion · recherche</small></span></a>
-    <nav class="menu" aria-label="Pages" id="menu"></nav>
-    <div class="pied-menu"><button type="button" class="regler-menu" id="regler-menu">Gérer le menu</button>
-      <div class="langues" role="group" aria-label="Langue / Language" translate="no"><button type="button" data-langue="fr" aria-pressed="${LANGUE === 'fr'}">FR</button><button type="button" data-langue="en" aria-pressed="${LANGUE === 'en'}">EN</button></div></div>
-    <a class="etat-cote" href="/entrainement" id="etat-cote"><span class="pastille"></span>Entraînement…</a>`;
+  const lien = (h, t) => `<a href="${h}"${h === ici ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[h]}</svg><span>${t}</span></a>`;
+  cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>neural-handwriting</span></a>
+    <nav class="menu" aria-label="Pages">${SECTIONS.map(([titre, pages]) => (titre ? `<p class="titre-section">${titre}</p>` : '') + pages.map(([h, t]) => lien(h, t)).join('')).join('')}</nav>
+    <div class="langues" role="group" aria-label="Langue / Language" translate="no"><button type="button" data-langue="fr" aria-pressed="${LANGUE === 'fr'}">FR</button><button type="button" data-langue="en" aria-pressed="${LANGUE === 'en'}">EN</button></div>`;
   const style = document.createElement('style');
-  style.textContent = `.regler-menu { background: none; border: 1px dashed #3a4058; color: #8a8f9c; border-radius: 8px; padding: 6px 10px; font-size: 12.5px; cursor: pointer; text-align: left; }
-    .regler-menu:hover { color: #fff; border-color: #5a6280; }
-    .pied-menu { display: flex; gap: 8px; align-items: stretch; }
-    .pied-menu .regler-menu { flex: 1; }
-    .langues { display: flex; border: 1px solid #3a4058; border-radius: 8px; overflow: hidden; flex: none; }
-    .langues button { background: none; border: 0; color: #8a8f9c; font-size: 12px; font-weight: 600; padding: 0 9px; cursor: pointer; }
+  style.textContent = `.langues { display: flex; margin-top: auto; align-self: flex-start; border: 1px solid #3a4058; border-radius: 8px; overflow: hidden; }
+    .langues button { background: none; border: 0; color: #8a8f9c; font-size: 12px; font-weight: 600; padding: 6px 11px; cursor: pointer; }
     .langues button[aria-pressed="true"] { background: #3a4058; color: #fff; }
     .langues button:hover { color: #fff; }
-    .menu .titre-section { margin: 14px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6f7484; }
-    .menu .ligne-menu { display: flex; align-items: center; gap: 4px; }
-    .menu .ligne-menu a { flex: 1; min-width: 0; }
-    .menu .ligne-menu.masque a { opacity: .35; text-decoration: line-through; }
-    .menu .ligne-menu button { display: grid; place-items: center; background: var(--cote-2); border: 0; color: #d9dbe1; border-radius: 6px; width: 24px; height: 24px; cursor: pointer; font-size: 12px; flex: none; padding: 0; }
-    .menu .ligne-menu button:hover { background: #3a4058; color: #fff; }
-    .menu .ligne-menu button:disabled { opacity: .25; cursor: default; }`;
+    .menu .titre-section { margin: 14px 10px 4px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #6f7484; }`;
   document.head.append(style);
-  // Le menu se règle ici même : pages cachées et ordre, gardés dans ce navigateur (localStorage).
-  const lireReglage = () => { try { return JSON.parse(localStorage.getItem('labo-menu')) || {}; } catch { return {}; } };
-  let reglage = lireReglage(), edition = false;
-  const ordonnees = l => {   // une section, dans l'ordre choisi
-    const ordre = reglage.ordre || [];
-    return l.slice().sort((a, b) => (ordre.indexOf(a[0]) + 1 || 999) - (ordre.indexOf(b[0]) + 1 || 999));
-  };
-  const svg = d => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
-  const OEIL = svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
-  const OEIL_FERME = svg('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M4 4l16 16"/>');
-  const lien = (h, t) => `<a href="${h}"${h === ici ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[h]}</svg><span>${t}</span></a>`;
-  const dessinerMenu = () => {
-    const masques = reglage.masques || [];
-    $('menu').innerHTML = SECTIONS.map(([titre, pages], n) => {
-      const l = ordonnees(pages), vues = edition ? l : l.filter(([h]) => !masques.includes(h) || h === ici);
-      if (!vues.length) return '';
-      const lignes = edition
-        ? vues.map(([h, t], k) => `<div class="ligne-menu${masques.includes(h) ? ' masque' : ''}">${lien(h, t)}
-            <button type="button" data-section="${n}" data-monter="${k}" title="Monter"${k ? '' : ' disabled'}>↑</button>
-            <button type="button" data-section="${n}" data-descendre="${k}" title="Descendre"${k < l.length - 1 ? '' : ' disabled'}>↓</button>
-            <button type="button" data-cacher="${h}" title="${masques.includes(h) ? 'Afficher cette page' : 'Cacher cette page'}">${masques.includes(h) ? OEIL_FERME : OEIL}</button></div>`).join('')
-        : vues.map(([h, t]) => lien(h, t)).join('');
-      return (titre ? `<p class="titre-section">${titre}</p>` : '') + lignes;
-    }).join('');
-    $('regler-menu').textContent = edition ? 'Terminé' : 'Gérer le menu' + (masques.length ? ` (${masques.length} cachée${masques.length > 1 ? 's' : ''})` : '');
-  };
-  const garder = () => { localStorage.setItem('labo-menu', JSON.stringify(reglage)); dessinerMenu(); };
-  cote.addEventListener('click', ev => {
-    const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.langue) return b.dataset.langue !== LANGUE && changerLangue(b.dataset.langue);
-    if (b.id === 'regler-menu') { edition = !edition; return dessinerMenu(); }
-    if (b.dataset.cacher) {
-      const m = new Set(reglage.masques || []);
-      m.has(b.dataset.cacher) ? m.delete(b.dataset.cacher) : m.add(b.dataset.cacher);
-      reglage.masques = [...m];
-    } else {   // on échange deux pages voisines de la même section
-      const tout = SECTIONS.flatMap(([, l]) => ordonnees(l).map(p => p[0]));
-      const l = ordonnees(SECTIONS[+b.dataset.section][1]).map(p => p[0]);
-      const k = +(b.dataset.monter ?? b.dataset.descendre), j = b.dataset.monter !== undefined ? k - 1 : k + 1;
-      const [x, y] = [tout.indexOf(l[k]), tout.indexOf(l[j])];
-      [tout[x], tout[y]] = [tout[y], tout[x]];
-      reglage.ordre = tout;
-    }
-    garder();
-  });
+  cote.addEventListener('click', ev => { const b = ev.target.closest('[data-langue]'); if (b && b.dataset.langue !== LANGUE) changerLangue(b.dataset.langue); });
   contenu.append(...document.body.children);
   app.append(cote, contenu);
   document.body.prepend(app);
-  dessinerMenu();
-  const majEtat = async () => {
-    const e = await direct(), [nom, classe] = silencieux(e) ? ['Sans nouvelles', 'attente'] : ETATS_DIRECT[e.etat] || ['Serveur injoignable', 'ko'];
-    $('etat-cote').innerHTML = `<span class="pastille ${classe}"></span><b>Écriture : ${nom}</b>` +
-      (e.groupe ? `<br>Groupe ${e.groupe}${e.tour ? ` · tour ${e.tour}/${e.tours_max}` : ''}` : '<br>Rien ne tourne');
-  };
-  majEtat(); setInterval(majEtat, 5000);
 })();
 
 /* ---------- Serveur ---------- */

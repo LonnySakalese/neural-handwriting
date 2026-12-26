@@ -41,7 +41,7 @@ details { margin-top:20px; } summary { cursor:pointer; color:var(--gris); paddin
 </style>
 </head>
 <body><main>
-<div class="tete-page"><h1>Lettres attachées</h1><p class="chapo">Le réseau qui attache les lettres entre elles : son entraînement en direct.</p></div>
+<div class="tete-page"><h1>Lettres attachées</h1></div>
 <p class="aide" id="sujet"></p>
 <p id="etat" role="status">Aucun entraînement pour le moment.</p>
 <p class="aide" id="aide-vide">Les groupes de liaisons 1 à 4 sont déjà appris : la case « Attacher les lettres » de la page <a href="/ecrire">Écrire</a> s'en sert.
@@ -50,7 +50,6 @@ Pour suivre un entraînement ici, lance-le dans un terminal : <code>python -m ec
   <div class="avance"><i id="barre"></i></div>
   <section>
     <h2>Ce qu'il écrit</h2>
-    <p class="aide">Les lettres restent les mêmes. Seules les liaisons, en bleu, changent d'un tour à l'autre. Il écrit ici sans contrôleur.</p>
     <div class="pas"><button type="button" id="lecture">Revoir depuis le début</button><input id="tour" type="range" min="0" value="0" aria-label="Tour d'entraînement"><span id="ou"></span></div>
     <div id="mots"></div>
   </section>
@@ -68,7 +67,6 @@ Pour suivre un entraînement ici, lance-le dans un terminal : <code>python -m ec
   </section>
   <section id="activite">
     <h2>Les 160 neurones pendant qu'il trace</h2>
-    <p class="aide">La même liaison, tracée par le réseau. Un rond par neurone : bleu s'il est positif, rouge s'il est négatif, gris s'il est au repos. Clique sur un neurone pour le suivre.</p>
     <div class="pas"><button type="button" id="alecture">Lecture</button><input id="apoint" type="range" min="0" value="0" aria-label="Point du tracé"><span id="aou"></span></div>
     <div class="colonnes">
       <div><div class="cadre" id="adessin"></div><p id="amemoire" class="legende"></p></div>
@@ -78,10 +76,8 @@ Pour suivre un entraînement ici, lance-le dans un terminal : <code>python -m ec
   <section id="poids">
     <div class="colonnes">
       <div><h2>Ce qui compte pour lui</h2>
-        <p class="aide">On lui cache une information et on regarde de combien il se trompe en plus. Barre longue : il s'en sert beaucoup. Presque rien : il s'en passe.</p>
         <div id="influence"></div></div>
       <div><h2>Est-ce qu'il apprend encore ?</h2>
-        <p class="aide">De combien ses poids changent à chaque tour. Haut : il change beaucoup. Bas : il a presque fini de bouger.</p>
         <div class="courbe" id="change"></div></div>
     </div>
     <details id="brut"><summary>Voir les poids bruts (pour la curiosité, il n'y a rien à y juger à l'œil)</summary>
@@ -96,8 +92,8 @@ Pour suivre un entraînement ici, lance-le dans un terminal : <code>python -m ec
     </details>
   </section>
   <section class="courbes">
-    <div><h2>Liaisons réussies</h2><p class="aide">Du premier coup, sans contrôleur. Plus c'est haut, mieux c'est.</p><div class="courbe" id="reussite"></div></div>
-    <div><h2>Erreur</h2><p class="aide">L'écart avec les vrais gestes. Seule la descente compte : le nombre peut être négatif.</p><div class="courbe" id="erreur"></div></div>
+    <div><h2>Liaisons réussies</h2><div class="courbe" id="reussite"></div></div>
+    <div><h2>Erreur</h2><div class="courbe" id="erreur"></div></div>
   </section>
   <section>
     <h2>Chaque paire de lettres</h2>

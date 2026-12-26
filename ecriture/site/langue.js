@@ -327,14 +327,14 @@ const EN = {
   '# · Témoin sans dessin': '# · Baseline without drawing', "# · Dessiner ce qu'il voit": '# · Draw what it sees', '# · Jouer sur son schéma': '# · Play from its diagram',
   '# · Marques libres': '# · Free marks', 'Étapes': 'Stages', 'Essais des marques libres': 'Free-mark trials', 'Essais :': 'Trials:', 'nettes dès le début': 'sharp from the start',
   'floues puis nettes': 'blurred then sharp', 'flèche interdite': 'arrow forbidden', 'flèche pénalisée': 'arrow penalised',
-  'Étape # : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.': 'Stage #: the baseline network learns to play without drawing, by imitating the engine. Updates on its own.',
-  "Étape # : une partie du réseau dessine, l'autre décide en ne regardant que le dessin. Se met à jour toute seule.": 'Stage #: one part of the network draws, the other decides by looking only at the drawing. Updates on its own.',
-  'Palier # : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code. Se met à jour toute seule.':
-    'Stage #: the network looks at the board and draws the diagram of the game. Its drawing is compared with the answer key computed by code. Updates on its own.',
-  'Palier # : le schéma du palier # (figé) dessine les lignes ; le décideur joue en ne regardant que ce dessin, jamais la grille. Se met à jour toute seule.':
-    'Stage #: the diagram network from stage # (frozen) draws the lines; the decider plays by looking only at this drawing, never the board. Updates on its own.',
-  'Palier # : en plus du schéma des lignes, il pose # marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu\'il invente. Se met à jour toute seule.':
-    'Stage #: on top of the line diagram, it places # green marks that nobody corrects. Its only goal: play the right move. We watch what it invents. Updates on its own.',
+  'Étape # : le réseau témoin apprend à jouer sans dessin, en imitant le moteur.': 'Stage #: the baseline network learns to play without drawing, by imitating the engine.',
+  "Étape # : une partie du réseau dessine, l'autre décide en ne regardant que le dessin.": 'Stage #: one part of the network draws, the other decides by looking only at the drawing.',
+  'Palier # : le réseau regarde la grille et dessine le schéma de la partie. On compare son dessin au corrigé calculé par le code.':
+    'Stage #: the network looks at the board and draws the diagram of the game. Its drawing is compared with the answer key computed by code.',
+  'Palier # : le schéma du palier # (figé) dessine les lignes ; le décideur joue en ne regardant que ce dessin, jamais la grille.':
+    'Stage #: the diagram network from stage # (frozen) draws the lines; the decider plays by looking only at this drawing, never the board.',
+  'Palier # : en plus du schéma des lignes, il pose # marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu\'il invente.':
+    'Stage #: on top of the line diagram, it places # green marks that nobody corrects. Its only goal: play the right move. We watch what it invents.',
   'Palier #, piste # : pendant les # premiers passages, ses marques sont des taches floues qu\'il peut faire glisser, puis elles se resserrent ; les # derniers passages, elles sont nettes. Les mesures et les parties utilisent toujours des marques nettes.':
     'Stage #, track #: during the first # passes, its marks are blurry blobs it can slide, then they tighten; for the last # passes they are sharp. Measurements and games always use sharp marks.',
   'Palier #, flèche interdite : comme la piste # (floues puis nettes), mais à l\'entraînement une marque posée sur le coup à jouer est effacée. Il ne peut plus dire seulement « je joue ici » : il doit montrer autre chose.':
@@ -399,7 +399,13 @@ const EN = {
   'une simple flèche « je joue ici »': 'a simple "I play here" arrow', 'une flèche décalée d\'une case : la ruse à surveiller': 'an arrow shifted by one square: the trick to watch',
   'témoin : # %': 'baseline: #%', 'témoin sans dessin : # %': 'baseline without drawing: #%', '(flou #)': '(blur #)', '# → # (presque rien appris)': '# → # (almost nothing learned)',
   'Effacée, il change de coup.': 'Erased, it changes its move.', 'Trop pâle pour compter.': 'Too faint to count.', ': gagné': ': won',
-  'Grille': 'Board',
+  'Grille': 'Board', 'Pire': 'Weakest',
+  "Aucun réseau ici : le moteur évalue chaque groupe de # cases et regarde quelques coups à l'avance. Il gribouille ses # meilleures cases (# = son choix), sa ligne, tes alignements dangereux et ta meilleure réponse.":
+    'No network here: the engine scores every group of # squares and looks a few moves ahead. It scribbles its # best squares (# = its choice), its line, your dangerous rows and your best reply.',
+  "Une partie du réseau dessine, l'autre décide en ne voyant que le dessin.": 'One part of the network draws; the other decides from the drawing alone.',
+  ': sur des positions jamais vues (au hasard : environ # %).': ': on never-seen positions (random: about # %).',
+  ': # = il devine parfaitement qui gagne, # = il ne devine rien.': ': # = it guesses the winner perfectly, # = it guesses nothing.',
+  'Bleu = le réseau': 'Blue = the network', ', noir = le moteur. Les numéros donnent l\'ordre des coups.': ', black = the engine. The numbers give the order of the moves.',
   'Palier #': 'Stage #', 'tour #': 'round #',
   'Gomme : marque effacée → coup changé': 'Eraser: mark erased → move changed',
   'Erreur': 'Error', 'Leur valeur': 'Their value', 'Montrer': 'Show', 'bleu': 'blue', 'rouge': 'red', 'rouges': 'red', 'traits bleus': 'blue strokes',
