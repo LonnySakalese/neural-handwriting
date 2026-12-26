@@ -76,7 +76,7 @@ Python 3.11 or later, on Windows, macOS or Linux.
     python -m ecriture.serveur
 
 The lab opens at http://127.0.0.1:8766 (on Windows: double-click `Lancer.bat`).
-The handwriting data downloads itself on the first training run. The menu can be customised from the page ("Gérer le menu").
+The handwriting data downloads itself on the first training run.
 
     python -m pytest            # all tests
 

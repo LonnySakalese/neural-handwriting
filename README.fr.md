@@ -77,7 +77,7 @@ Python 3.11 ou plus, sous Windows, macOS ou Linux.
     python -m ecriture.serveur
 
 Le labo s'ouvre sur http://127.0.0.1:8766 (sous Windows : double-cliquer sur `Lancer.bat`).
-Les données d'écriture se téléchargent seules au premier entraînement. Le menu se règle depuis la page (« Gérer le menu »).
+Les données d'écriture se téléchargent seules au premier entraînement.
 
     python -m pytest            # tous les tests
 
