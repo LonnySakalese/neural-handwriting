@@ -1,106 +1,105 @@
-# Zero-prototype
+# neural-handwriting
 
-**Un labo de réseaux de neurones construits à la main, qui tournent en local sur un simple processeur.**
+**English** | [Français](README.fr.md)
 
-C'est l'atelier de *Zero*, mon second cerveau 100 % local : ici, je fabrique et je mesure les briques avant de les y mettre.
-Pas de modèle géant téléchargé : chaque réseau est écrit, entraîné et testé ici, souvent en NumPy avec la rétropropagation écrite à la main.
+**Neural networks that express themselves in strokes: they write with a pen, and they draw their reasoning.**
 
-![Tableau de bord du labo](docs/images/tableau-de-bord.png)
+Everything is built by hand and runs locally on a plain CPU. No large pretrained model: every network is written, trained and
+tested here, mostly in NumPy with hand-written backpropagation.
 
-## Les projets
+![Lab dashboard](docs/images/tableau-de-bord.png)
 
-| Projet | En une phrase | Où en est-il |
+## Projects
+
+| Project | In one sentence | Status |
 |---|---|---|
-| [Écriture au stylo](ecriture/) | Un LSTM en NumPy pur trace chaque lettre au stylo, un mouvement après l'autre. | 80 caractères, **au niveau humain pour 69** (lisibilité, sans aucune aide) |
-| [Lettres attachées](ecriture/README.md#attacher-les-lettres) | Un second réseau relie les lettres d'un mot sans lever le stylo. | groupes 1 à 4 validés sur 6 |
-| [Pensée dessinée](morpion/) | Une IA de morpion à 5 doit décider en ne regardant que son propre dessin : ce dessin dit-il vraiment ce qui décide son coup ? | recherche en cours, 6 expériences |
-| [Transformer français](gpt/) | Un petit GPT (6,8 M de paramètres) entraîné de zéro sur du français, puis affiné pour traduire une question en calcul. | pré-entraîné et affiné |
-| [Équipe d'agents](llm/) | Des petits réseaux spécialisés (lire une histoire, écrire le calcul) qui se passent la main. | 709 / 827 à l'examen |
+| [Pen handwriting](ecriture/) | A pure-NumPy LSTM draws every character with a pen, one movement at a time. | 80 characters, **69 at human level** (legibility, no assistance) |
+| [Joined-up letters](ecriture/README.md#attacher-les-lettres) | A second network connects the letters of a word without lifting the pen. | groups 1 to 4 of 6 validated |
+| [Drawn reasoning](morpion/) | A gomoku (five-in-a-row) AI must decide by looking only at its own drawing: does the drawing really show what decides its move? | ongoing research, 6 experiments |
 
-## Écriture au stylo
+The lab interface, the detailed docs of each project and the experiment log are in French.
 
-Le réseau apprend sur les gestes de 60 personnes (UJI Pen Characters), puis écrit dans le style d'une seule.
-Quatre réseaux (minuscules, majuscules, chiffres, ponctuation) : LSTM de 160 neurones, mélange de 10 gaussiennes,
-environ 158 000 paramètres chacun. Un contrôleur peut l'aider à reposer le stylo, mais **la note officielle est toujours celle du réseau seul**,
-mesurée sur des tracés neufs.
+## Pen handwriting
 
-Mais un juge peut se tromper. Avant de croire sa note, on l'a donc testé sur de vraies écritures humaines, de personnes
-qu'il n'a jamais vues (`python -m ecriture.humains`) : il n'en lit que **93,5 %**, et confond surtout W/w, O/o, Z/z.
-Les vraies personnes deviennent alors la référence : un caractère est **au niveau humain** si le réseau est lu au moins aussi bien qu'elles.
+The network learns from the pen movements of 60 people (UJI Pen Characters), then writes in the style of one of them.
+Four networks (lowercase, uppercase, digits, punctuation): 160-unit LSTM, mixture of 10 Gaussians, about 158,000 parameters each.
+A controller can help it put the pen back down, but **the official score is always that of the network alone**, measured on fresh samples.
 
-| | Au niveau humain | Réseau seul | Vraies personnes, mêmes juges |
+A judge can be wrong, though. Before trusting its score, we tested it on real human handwriting from people it had never seen
+(`python -m ecriture.humains`): it reads only **93.5%** of them, mostly confusing W/w, O/o, Z/z.
+Real people therefore become the reference: a character is **at human level** if the network is read at least as well as they are.
+
+| | At human level | Network alone | Real people, same judges |
 |---|---|---|---|
-| Minuscules | 26 / 26 | 99,6 % | 94,0 % |
-| Majuscules | 21 / 26 | 97,5 % | 88,8 % |
-| Chiffres | 9 / 10 | 98,6 % | 96,9 % |
-| Ponctuation | 13 / 18 | 97,6 % | 97,6 % |
-| **Total** | **69 / 80** | **98,3 %** | **93,5 %** |
+| Lowercase | 26 / 26 | 99.6% | 94.0% |
+| Uppercase | 21 / 26 | 97.5% | 88.8% |
+| Digits | 9 / 10 | 98.6% | 96.9% |
+| Punctuation | 13 / 18 | 97.6% | 97.6% |
+| **Total** | **69 / 80** | **98.3%** | **93.5%** |
 
-Les 11 caractères sous le niveau humain sont à 99,4 % de ce niveau en moyenne ; les plus loin sont `'`, `?`, `Q` et `D`,
-les prochaines cibles. Cette note mesure la **lisibilité** (comprend-on quelle lettre c'est ?), pas la ressemblance avec une main
-humaine : le réseau écrit toujours dans le même style, régulier, alors que chaque personne écrit à sa façon.
+The 11 characters below human level reach 99.4% of that level on average; the furthest are `'`, `?`, `Q` and `D`, the next targets.
+This score measures **legibility** (can you tell which letter it is?), not resemblance to a human hand: the network always writes
+in the same regular style, while every person writes in their own way.
 
-![Le réseau écrit une phrase](docs/images/ecrire.png)
+![The network writes a sentence](docs/images/ecrire.png)
 
-Ce qui a le plus servi : apprendre par petits groupes de lettres, une machine à états qui dit au réseau où il en est dans la lettre,
-deux juges indépendants (forme et geste), et viser le trait précédent quand le stylo se repose. Le détail est dans
-[ecriture/README.md](ecriture/README.md) et le journal de bord dans [docs/journal-ecriture.md](docs/journal-ecriture.md).
+What helped most: learning in small groups of letters, a state machine that tells the network where it is in the letter,
+two independent judges (shape and gesture), and aiming at the previous stroke when the pen comes back down. Details in
+[ecriture/README.md](ecriture/README.md), and the log book in [docs/journal-ecriture.md](docs/journal-ecriture.md).
 
-## Pensée dessinée
+## Drawn reasoning
 
-Une IA de jeu coupée en deux : une partie regarde la grille et dessine, l'autre ne voit **que le dessin** et choisit la case.
-Tout ce qui décide le coup passe donc par le dessin, et on peut le tester : effacer une marque, la déplacer, montrer une toile vide.
+A game AI split in two: one part looks at the board and draws, the other sees **only the drawing** and picks the square.
+Everything that decides the move must go through the drawing, so it can be tested: erase a mark, move it, show a blank canvas.
 
-![Le réseau dessine le schéma de la partie](docs/images/pensee-dessinee.png)
+![The network draws the diagram of the game](docs/images/pensee-dessinee.png)
 
-| Expérience | Ce que voit le décideur | Même coup que le moteur | Ce qu'on en retient |
+| Experiment | What the decider sees | Same move as the engine | Takeaway |
 |---|---|---|---|
-| Témoin | la grille | 46,8 % | bat son professeur (profondeur 2) 12 fois sur 20 sans rien calculer |
-| Dessiner ce qu'il voit | — | — | 96,4 % des schémas parfaits |
-| Jouer sur son schéma | les lignes, sans les pions | 37,3 % | il voit le 4 mais pas la case vide qui le finit |
-| Marques libres | lignes + 3 marques | 39,0 % | il montre des pions ; marques surtout décoratives |
-| Floues puis nettes | idem | 37,1 % | invente la flèche « je joue ici » ; le flou cache de l'information |
-| Flèche interdite | idem | 30,9 % | la règle a fuité la réponse : il lit le trou laissé par la gomme |
+| Baseline | the board | 46.8% | beats its teacher (depth-2 search) 12 times out of 20 without any search |
+| Draw what it sees | — | — | 96.4% of diagrams perfect |
+| Play from its diagram | the lines, without the stones | 37.3% | sees the four but not the empty square that completes it |
+| Free marks | lines + 3 marks | 39.0% | points at stones; marks mostly decorative |
+| Blurred then sharp | same | 37.1% | invents an "I play here" arrow; the blur hides information |
+| Arrow forbidden | same | 30.9% | the rule leaked the answer: it reads the hole left by the eraser |
 
-Les échecs sont gardés : chacun a montré un piège que les mesures ont attrapé. Méthode, mesures et revue de littérature :
-[morpion/README.md](morpion/README.md) et [reports/](reports/).
+Failures are kept: each one exposed a trap that the measurements caught. Method, metrics and literature review:
+[morpion/README.md](morpion/README.md) and [reports/](reports/).
 
-![Jouer contre le moteur, qui griffonne sa réflexion](docs/images/morpion.png)
+![Playing against the engine, which scribbles its thinking](docs/images/morpion.png)
 
-## Lancer
+## Run it
 
-Python 3.11 ou plus, sous Windows, macOS ou Linux.
+Python 3.11 or later, on Windows, macOS or Linux.
 
     pip install -r requirements.txt
     python -m ecriture.serveur
 
-Le labo s'ouvre sur http://127.0.0.1:8766 (sous Windows : double-cliquer sur `Lancer.bat`).
-Les données d'écriture se téléchargent seules au premier entraînement. Le menu se règle depuis la page (« Gérer le menu »).
+The lab opens at http://127.0.0.1:8766 (on Windows: double-click `Lancer.bat`).
+The handwriting data downloads itself on the first training run. The menu can be customised from the page ("Gérer le menu").
 
-    python -m pytest            # tous les tests
+    python -m pytest            # all tests
 
-Chaque projet explique ses propres commandes dans son README.
+Each project explains its own commands in its README.
 
-## La méthode
+## Method
 
-- **Une seule chose change à la fois**, et chaque essai a son **témoin** : le même entraînement, sans le changement testé.
-- **La note se mesure sur des exemples neufs**, jamais sur ceux qui ont servi à choisir un réglage.
-- **Diagnostiquer avant de corriger** : regarder les ratés, puis mesurer ce que fait le réseau au moment de l'erreur.
-- **Chaque essai a sa fiche** dans le carnet d'expériences (page *Carnet* du labo, fichier `ecriture/carnet.json`) : question, méthode, témoin, chiffres et conclusion, échecs compris.
+- **Change one thing at a time**, and every experiment has a **control**: the same training run without the change being tested.
+- **Scores are measured on fresh samples**, never on those used to pick a setting.
+- **Diagnose before fixing**: look at the failures, then measure what the network does at the moment of the error.
+- **Every experiment has its own sheet** in the experiment log (*Carnet* page of the lab, file `ecriture/carnet.json`): question, method, control, numbers and conclusion, failures included.
 
-## Dossiers
+## Folders
 
-    ecriture/        réseau qui écrit au stylo, lettres attachées, et le site du labo (ecriture/site/)
-    morpion/         pensée dessinée : moteur, témoin, paliers de dessin, mesures
-    gpt/             Transformer français (corpus et modèles hors de git, trop gros)
-    llm/             équipe d'agents
-    reports/         revue de littérature sur la pensée dessinée et la fidélité des IA
-    research_notes/  notes de cette revue, source par source
-    docs/            journal de bord et images du README
-    tests/           tests de tous les projets
+    ecriture/        pen handwriting network, joined-up letters, and the lab website (ecriture/site/)
+    morpion/         drawn reasoning: engine, baseline, drawing stages, metrics
+    reports/         literature review on drawn reasoning and AI faithfulness
+    research_notes/  notes behind that review, source by source
+    docs/            log book and README images
+    tests/           tests
 
-## Licence
+## License
 
-Le code est sous [licence MIT](LICENSE). Exception : les réseaux de liaisons (`ecriture/modeles/liaisons_*.npz`)
-sont appris sur BRUSH, réservé à un usage non commercial, et sont donc sous CC BY-NC 4.0.
-Les jeux de données gardent leur propre licence ; ils sont téléchargés, pas redistribués ici.
+The code is under the [MIT license](LICENSE). Exception: the joined-up letter networks (`ecriture/modeles/liaisons_*.npz`)
+are trained on BRUSH, which is for non-commercial use only, so they are under CC BY-NC 4.0.
+Datasets keep their own licenses; they are downloaded, not redistributed here.

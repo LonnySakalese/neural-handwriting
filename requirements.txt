@@ -1,9 +1,6 @@
 # Écriture au stylo et témoin du morpion : NumPy seul
 numpy>=1.26
-# Paliers de dessin du morpion, Transformer français (gpt/), agents (llm/)
+# Paliers de dessin du morpion
 torch>=2.2
-# Transformer français uniquement : tokenizer et lecture du corpus
-tokenizers>=0.15
-pyarrow>=14
 # Tests
 pytest>=7

@@ -4,8 +4,8 @@
 
 ## Installer sur l'autre machine
 
-    git clone https://github.com/LonnySakalese/Zero-prototype.git
-    cd Zero-prototype
+    git clone https://github.com/LonnySakalese/neural-handwriting.git
+    cd neural-handwriting
     pip install numpy pytest
     python -m pytest tests/test_ecriture.py
     python -m ecriture.serveur

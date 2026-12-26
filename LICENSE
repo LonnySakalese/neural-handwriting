@@ -25,5 +25,5 @@ SOFTWARE.
 Exception: the trained models ecriture/modeles/liaisons_*.npz are derived from
 the BRUSH dataset (non-commercial use only) and are licensed under
 CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/), not MIT.
-Third-party datasets (UJI Pen Characters v2, BRUSH, the French text corpus used
-in gpt/) keep their own licenses; they are downloaded, not redistributed here.
+Third-party datasets (UJI Pen Characters v2, BRUSH) keep their own licenses;
+they are downloaded, not redistributed here.

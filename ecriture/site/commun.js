@@ -31,7 +31,7 @@ const silencieux = e => e.etat in ETATS_DIRECT && ETATS_DIRECT[e.etat][1] === 'v
   const ici = location.pathname.replace(/\/$/, '') || '/';
   const app = document.createElement('div'), cote = document.createElement('aside'), contenu = document.createElement('div');
   app.className = 'app'; cote.className = 'cote'; contenu.className = 'contenu';
-  cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>Zero · labo<small>écriture · morpion · recherche</small></span></a>
+  cote.innerHTML = `<a class="marque" href="/">${PLUME}<span>neural-handwriting<small>écriture · morpion · recherche</small></span></a>
     <nav class="menu" aria-label="Pages" id="menu"></nav>
     <button type="button" class="regler-menu" id="regler-menu">Gérer le menu</button>
     <a class="etat-cote" href="/entrainement" id="etat-cote"><span class="pastille"></span>Entraînement…</a>`;

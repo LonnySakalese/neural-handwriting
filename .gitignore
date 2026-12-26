@@ -1,19 +1,11 @@
 __pycache__/
 .pytest_cache/
-.playwright-mcp/
 modele_precedent.npz
 ecriture/uji.zip
 ecriture/iam/
 ecriture/brush/
 *.partiel
 ecriture/modeles/essais/
-
-# projet llm
-*.encours
-*.encours.tmp
-
-# corpus et modèles du Transformer (gros, et sous licence de leurs sources)
-gpt/donnees/
 
 # morpion : état des entraînements en direct (réécrit sans cesse)
 morpion/modeles/direct*.json
