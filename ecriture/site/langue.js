@@ -4,11 +4,11 @@ Les pages sont écrites en français. En anglais, ce fichier traduit chaque text
 ajoutent en direct (un MutationObserver relit tout ce qui change). Les nombres sont remplacés par # pour chercher la
 traduction, puis remis à leur place au format anglais (98,3 % devient 98.3%). Un texte sans traduction reste en français.
 
-Choix gardé dans ce navigateur (localStorage « labo-langue ») ; par défaut, la langue du navigateur.
+Choix gardé dans ce navigateur (localStorage « labo-langue ») ; par défaut, l'anglais.
 */
 const LANGUE = (() => {
   try { const l = localStorage.getItem('labo-langue'); if (l === 'fr' || l === 'en') return l; } catch { /* stockage fermé */ }
-  return /^fr/i.test(navigator.language || '') ? 'fr' : 'en';
+  return 'en';
 })();
 const changerLangue = l => { try { localStorage.setItem('labo-langue', l); } catch { /* stockage fermé */ } location.reload(); };
 document.documentElement.lang = LANGUE;

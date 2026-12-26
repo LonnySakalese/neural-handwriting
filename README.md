@@ -17,7 +17,7 @@ tested here, mostly in NumPy with hand-written backpropagation.
 | [Joined-up letters](ecriture/README.md#attacher-les-lettres) | A second network connects the letters of a word without lifting the pen. | groups 1 to 4 of 6 validated |
 | [Drawn reasoning](morpion/) | A gomoku (five-in-a-row) AI must decide by looking only at its own drawing: does the drawing really show what decides its move? | ongoing research, 6 experiments |
 
-The lab website is in English and French (**FR | EN** button at the bottom of the menu). The detailed docs of each project are in French.
+The lab website opens in English; the **FR | EN** button at the bottom of the menu switches to French. The detailed docs of each project are in French.
 
 ## Pen handwriting
 
