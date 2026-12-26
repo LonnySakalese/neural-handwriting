@@ -629,6 +629,62 @@
       "commande": "python -m morpion.palier2 15"
     },
     {
+      "id": "M4",
+      "date": "2026-12-26",
+      "reseau": "Morpion",
+      "statut": "diagnostic",
+      "titre": "Palier 3 : trois marques libres, que personne ne corrige",
+      "question": "Si on ajoute au schéma des lignes 3 marques que le réseau place lui-même, pour le seul but de jouer le bon coup, invente-t-il ce qui manquait au palier 2 (la case vide d'un 4) ?",
+      "methode": "Lignes du palier 1 figées ; un marqueur voit la grille et pose 3 points pleine encre (choix net d'une case, appris avec l'astuce Gumbel) ; le décideur ne voit que la toile. 15 passages, mesures sur 800 positions d'examen, puis 40 parties contre le moteur. Premier essai avec encre libre et prix de l'encre : il a cessé de marquer dès le 1er passage, arrêté.",
+      "temoin": "M3 : le même décideur sans marques (lignes seules) : 37,8 % sur les mêmes 800 positions, 0/20 et 3/20 contre le moteur.",
+      "resultats": {
+        "colonnes": [
+          "Mesure",
+          "Lignes seules (M3)",
+          "Lignes + 3 marques"
+        ],
+        "lignes": [
+          [
+            "Même coup que le moteur",
+            "37,8 %",
+            "39,0 %"
+          ],
+          [
+            "Gagne en 1 coup quand il peut (13 positions)",
+            "15 %",
+            "15 %"
+          ],
+          [
+            "Bloque un 4 adverse",
+            "84 %",
+            "84 %"
+          ],
+          [
+            "Gomme : marque effacée → coup changé",
+            "—",
+            "7 %"
+          ],
+          [
+            "Le lecteur devine son coup",
+            "34 %",
+            "34 %"
+          ],
+          [
+            "Marques sur un pion adverse / à lui / case vide",
+            "—",
+            "89 % / 9 % / 2 %"
+          ],
+          [
+            "Contre le moteur profondeur 2 / 3",
+            "0/20, 3/20",
+            "2/20, 2/20"
+          ]
+        ]
+      },
+      "conclusion": "Il a bien inventé quelque chose : montrer des pions, ce que le schéma des lignes ne dessine pas. Mais il pointe surtout des pions adverses, souvent deux marques sur la même case, et presque jamais la case vide qui gagne ou qui bloque. Les marques servent peu (7 % de coups changés à la gomme) et ne le rendent pas plus fort. Limite probable de l'apprentissage : le choix d'une case nette donne un signal trop faible pour découvrir où marquer.",
+      "commande": "python -m morpion.palier3 15"
+    },
+    {
       "id": "P1",
       "date": "",
       "reseau": "Tous",

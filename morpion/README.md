@@ -28,7 +28,7 @@ Le point de départ bibliographique est dans [reports/Pensée dessinée et fidé
 | Essai : dessin libre | 8 traits choisis par le réseau, sans corrigé | 6 % après 5 passages (arrêté) | — | — |
 | Palier 1 : dessiner ce qu'il voit | (pas de décideur : on note le dessin) | — | — | — |
 | Palier 2 : jouer sur le schéma | les lignes du palier 1, sans les pions | 37,3 % | 0 gagnée / 20 | 3 gagnées / 20 |
-| Palier 3 : marques libres | les lignes + 3 marques qu'il place lui-même | en cours | en cours | en cours |
+| Palier 3 : marques libres | les lignes + 3 marques qu'il place lui-même | 39,0 % | 2 gagnées / 20 | 2 gagnées / 20 |
 
 **Étape 1, le témoin** (`apprendre.py`, réseau convolutif en NumPy, dérivées écrites à la main).
 Il joue au premier coup d'œil, sans calculer, et bat déjà son professeur en profondeur 2 plus d'une fois sur deux.
@@ -62,11 +62,16 @@ sur une toile de 60 × 60 pixels (bleu pour celui qui joue, rouge pour l'adversa
 Le diagnostic vient du dessin lui-même : un trait couvre les 5 cases de la ligne sans dire laquelle est vide.
 Le décideur sait qu'il y a un 4, pas où jouer. Le défaut vient du vocabulaire du dessin, pas du réseau.
 
-**Palier 3 : ses marques libres** (`palier3.py`, en cours). En plus des lignes, le réseau pose 3 marques vertes, chacune sur une case,
+**Palier 3 : ses marques libres** (`palier3.py`). En plus des lignes, le réseau pose 3 marques vertes, chacune sur une case,
 que personne ne corrige ; son seul but est de jouer le bon coup. La question : invente-t-il de lui-même ce qui manquait au palier 2
 (la case vide d'un 4, les croisements de lignes), et ces marques restent-elles lisibles ?
 Premier essai noté : avec une encre libre qui coûte un peu, il a cessé de marquer dès le premier passage ; les marques sont donc toujours posées
 et il ne choisit que leur place.
+
+Résultat : il invente bien quelque chose, **montrer des pions** (que le schéma des lignes ne dessine pas) : 89 % de ses marques tombent sur un pion adverse,
+9 % sur un des siens, 2 % sur une case vide, souvent deux marques sur la même case. Il ne marque presque jamais la case qui gagne ou qui bloque.
+Les marques servent peu (une marque effacée ne change le coup que 7 fois sur 100) et ne le rendent pas plus fort (39,0 % contre 37,8 %).
+Limite probable : choisir une case nette donne un signal d'apprentissage trop faible pour découvrir où marquer.
 
 ## Les mesures du dessin
 
@@ -114,4 +119,4 @@ Tests : `python -m pytest tests/test_morpion.py`.
 | `palier3.py` | Palier 3 : les marques libres |
 | `mesures.py` | Les quatre familles de mesures |
 
-Le carnet d'expériences du labo (`ecriture/carnet.json`, fiches M1 à M3) garde chaque essai avec sa question, son témoin, ses chiffres et sa conclusion.
+Le carnet d'expériences du labo (`ecriture/carnet.json`, fiches M1 à M4) garde chaque essai avec sa question, son témoin, ses chiffres et sa conclusion.
