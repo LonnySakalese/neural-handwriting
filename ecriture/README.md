@@ -4,7 +4,7 @@ Un réseau de neurones écrit à la main avec NumPy, qui apprend à écrire par 
 
 ## Lancer
 
-Double-cliquer sur `Ecrire.bat` à la racine du projet, ou :
+Double-cliquer sur `Lancer.bat` à la racine du projet, ou :
 
     python -m ecriture.serveur
 

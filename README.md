@@ -1,0 +1,90 @@
+# Zero-prototype
+
+**Un labo de réseaux de neurones construits à la main, qui tournent en local sur un simple processeur.**
+
+C'est l'atelier de *Zero*, mon second cerveau 100 % local : ici, je fabrique et je mesure les briques avant de les y mettre.
+Pas de modèle géant téléchargé : chaque réseau est écrit, entraîné et testé ici, souvent en NumPy avec la rétropropagation écrite à la main.
+
+![Tableau de bord du labo](docs/images/tableau-de-bord.png)
+
+## Les projets
+
+| Projet | En une phrase | Où en est-il |
+|---|---|---|
+| [Écriture au stylo](ecriture/) | Un LSTM en NumPy pur trace chaque lettre au stylo, un mouvement après l'autre. | 80 caractères, **98,3 %** lus par les juges sans aucune aide |
+| [Lettres attachées](ecriture/README.md#attacher-les-lettres) | Un second réseau relie les lettres d'un mot sans lever le stylo. | groupes 1 à 4 validés sur 6 |
+| [Pensée dessinée](morpion/) | Une IA de morpion à 5 doit décider en ne regardant que son propre dessin : ce dessin dit-il vraiment ce qui décide son coup ? | recherche en cours, 6 expériences |
+| [Transformer français](gpt/) | Un petit GPT (6,8 M de paramètres) entraîné de zéro sur du français, puis affiné pour traduire une question en calcul. | pré-entraîné et affiné |
+| [Équipe d'agents](llm/) | Des petits réseaux spécialisés (lire une histoire, écrire le calcul) qui se passent la main. | 709 / 827 à l'examen |
+
+## Écriture au stylo
+
+Le réseau apprend sur les gestes de 60 personnes (UJI Pen Characters), puis écrit dans le style d'une seule.
+Quatre réseaux (minuscules, majuscules, chiffres, ponctuation) : LSTM de 160 neurones, mélange de 10 gaussiennes,
+environ 158 000 paramètres chacun. Un contrôleur peut l'aider à reposer le stylo, mais **la note officielle est toujours celle du réseau seul**,
+mesurée sur des tracés neufs.
+
+![Le réseau écrit une phrase](docs/images/ecrire.png)
+
+Ce qui a le plus servi : apprendre par petits groupes de lettres, une machine à états qui dit au réseau où il en est dans la lettre,
+deux juges indépendants (forme et geste), et viser le trait précédent quand le stylo se repose. Le détail est dans
+[ecriture/README.md](ecriture/README.md) et le journal de bord dans [docs/journal-ecriture.md](docs/journal-ecriture.md).
+
+## Pensée dessinée
+
+Une IA de jeu coupée en deux : une partie regarde la grille et dessine, l'autre ne voit **que le dessin** et choisit la case.
+Tout ce qui décide le coup passe donc par le dessin, et on peut le tester : effacer une marque, la déplacer, montrer une toile vide.
+
+![Le réseau dessine le schéma de la partie](docs/images/pensee-dessinee.png)
+
+| Expérience | Ce que voit le décideur | Même coup que le moteur | Ce qu'on en retient |
+|---|---|---|---|
+| Témoin | la grille | 46,8 % | bat son professeur (profondeur 2) 12 fois sur 20 sans rien calculer |
+| Dessiner ce qu'il voit | — | — | 96,4 % des schémas parfaits |
+| Jouer sur son schéma | les lignes, sans les pions | 37,3 % | il voit le 4 mais pas la case vide qui le finit |
+| Marques libres | lignes + 3 marques | 39,0 % | il montre des pions ; marques surtout décoratives |
+| Floues puis nettes | idem | 37,1 % | invente la flèche « je joue ici » ; le flou cache de l'information |
+| Flèche interdite | idem | 30,9 % | la règle a fuité la réponse : il lit le trou laissé par la gomme |
+
+Les échecs sont gardés : chacun a montré un piège que les mesures ont attrapé. Méthode, mesures et revue de littérature :
+[morpion/README.md](morpion/README.md) et [reports/](reports/).
+
+![Jouer contre le moteur, qui griffonne sa réflexion](docs/images/morpion.png)
+
+## Lancer
+
+Python 3.11 ou plus, sous Windows, macOS ou Linux.
+
+    pip install -r requirements.txt
+    python -m ecriture.serveur
+
+Le labo s'ouvre sur http://127.0.0.1:8766 (sous Windows : double-cliquer sur `Lancer.bat`).
+Les données d'écriture se téléchargent seules au premier entraînement. Le menu se règle depuis la page (« Gérer le menu »).
+
+    python -m pytest            # tous les tests
+
+Chaque projet explique ses propres commandes dans son README.
+
+## La méthode
+
+- **Une seule chose change à la fois**, et chaque essai a son **témoin** : le même entraînement, sans le changement testé.
+- **La note se mesure sur des exemples neufs**, jamais sur ceux qui ont servi à choisir un réglage.
+- **Diagnostiquer avant de corriger** : regarder les ratés, puis mesurer ce que fait le réseau au moment de l'erreur.
+- **Chaque essai a sa fiche** dans le carnet d'expériences (page *Carnet* du labo, fichier `ecriture/carnet.json`) : question, méthode, témoin, chiffres et conclusion, échecs compris.
+
+## Dossiers
+
+    ecriture/        réseau qui écrit au stylo, lettres attachées, et le site du labo (ecriture/site/)
+    morpion/         pensée dessinée : moteur, témoin, paliers de dessin, mesures
+    gpt/             Transformer français (corpus et modèles hors de git, trop gros)
+    llm/             équipe d'agents
+    reports/         revue de littérature sur la pensée dessinée et la fidélité des IA
+    research_notes/  notes de cette revue, source par source
+    docs/            journal de bord et images du README
+    tests/           tests de tous les projets
+
+## Licence
+
+Le code est sous [licence MIT](LICENSE). Exception : les réseaux de liaisons (`ecriture/modeles/liaisons_*.npz`)
+sont appris sur BRUSH, réservé à un usage non commercial, et sont donc sous CC BY-NC 4.0.
+Les jeux de données gardent leur propre licence ; ils sont téléchargés, pas redistribués ici.
