@@ -15,7 +15,7 @@
 
   <div class="resume" id="resume">
     <div class="carte"><b id="r-moy">…</b><span>réseau seul, moyenne des caractères</span></div>
-    <div class="carte" id="c-humains" hidden><b id="r-humains">…</b><span>vraies personnes, mêmes juges</span></div>
+    <div class="carte" id="c-humains" hidden><b id="r-humains">…</b><span id="r-humains-l">au niveau humain</span></div>
     <div class="carte"><b id="r-ok" style="color:var(--vert)">…</b><span>caractères à 95 % ou plus</span></div>
     <div class="carte"><b id="r-ko" style="color:var(--rouge)">…</b><span>caractères sous 95 %</span></div>
     <div class="carte"><b id="r-pire">…</b><span id="r-pire-l">le plus difficile</span></div>
@@ -96,7 +96,7 @@ function detail(c) {
     <div class="comparaison">${dansEssai
       ? ligne('Essai', v, t.fort) + (bilanValide && bilanValide.caracteres[c] ? ligne('Validé', bilanValide.caracteres[c].reussite, teinte(bilanValide.caracteres[c].reussite).fort) : '')
       : ligne('Réseau seul', v, t.fort)}${c in humains ? ligne('Vraies personnes', humains[c], 'var(--gris)') : ''}</div>
-    ${c in humains ? `<p class="aide" style="margin:4px 0 0">${v >= humains[c] ? 'Le réseau est lu au moins aussi bien que de vraies personnes.' : `De vraies personnes sont lues ${pc1(humains[c] - v)} plus souvent.`}</p>` : ''}
+    ${c in humains ? `<p class="aide" style="margin:4px 0 0">${v >= humains[c] ? 'Au niveau humain : lu aussi bien que de vraies personnes, avec les mêmes juges.' : `Sous le niveau humain : ${pc1(v / humains[c])} de la note de vraies personnes.`}</p>` : ''}
     ${dansEssai ? `<div class="entete-galerie"><h3>Tracés et causes de</h3><div class="puces petites" id="source-galerie">
       <button class="puce" data-s="essai" aria-pressed="${source === 'essai'}">l'essai</button>
       <button class="puce" data-s="valide" aria-pressed="${source === 'valide'}">du réseau validé</button></div></div>
@@ -151,7 +151,12 @@ function afficher() {
   const h = seul.filter(([c]) => c in humains).map(([c]) => humains[c]);
   $('c-humains').hidden = !h.length;
   $('resume').style.gridTemplateColumns = h.length ? 'repeat(5, minmax(0, 1fr))' : '';
-  if (h.length) $('r-humains').textContent = pc1(h.reduce((s, x) => s + x, 0) / h.length);
+  // Les vraies personnes sont la référence (100 %) : le réseau ne peut pas les dépasser.
+  if (h.length) {
+    const avec = seul.filter(([c]) => c in humains), atteints = avec.filter(([c, x]) => x >= humains[c]).length;
+    $('r-humains').textContent = `${atteints} / ${avec.length}`;
+    $('r-humains-l').textContent = `au niveau humain (vraies personnes : ${pc1(h.reduce((s, x) => s + x, 0) / h.length)} avec les mêmes juges)`;
+  }
   $('r-ok').textContent = v.filter(x => x >= .95).length;
   $('r-ko').textContent = v.filter(x => x < .95).length;
   $('r-pire').textContent = `${pire[0]} · ${pc(pire[1])}`; $('r-pire').style.color = teinte(pire[1]).fort;
