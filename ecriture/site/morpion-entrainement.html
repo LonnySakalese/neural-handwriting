@@ -31,7 +31,7 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
 <body>
 <main class="large">
   <div class="tete-page"><h1>Entraînement morpion</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
-  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a><a href="?quoi=palier3_flou" id="o-palier3_flou">Palier 3 · piste 1 : floues puis nettes</a><a href="?quoi=palier3_flou_sans_fleche" id="o-palier3_flou_sans_fleche">Palier 3 · flèche interdite</a></nav>
+  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a><a href="?quoi=palier3_flou" id="o-palier3_flou">Palier 3 · piste 1 : floues puis nettes</a><a href="?quoi=palier3_flou_sans_fleche" id="o-palier3_flou_sans_fleche">Palier 3 · flèche interdite</a><a href="?quoi=palier3_flou_penalite" id="o-palier3_flou_penalite">Palier 3 · flèche pénalisée</a></nav>
 
   <div class="haut-mo">
     <section class="carte mo">
@@ -116,7 +116,8 @@ const nomCase = i => 'ABCDEFGHIJKLMNO'[i % N] + (N - Math.floor(i / N));
 const NOMS_ETIQ = { gagne: 'la case qui gagne', bloque: 'la case qui bloque un 4', 'trou de son 3': 'le trou de son 3', 'trou du 3 adverse': 'le trou du 3 adverse', croisement: 'un croisement de lignes', pion: 'un pion déjà posé', autre: 'rien de connu' };
 if (P3) {
   $('chapo').textContent = "Palier 3 : en plus du schéma des lignes, il pose 3 marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu'il invente. Se met à jour toute seule.";
-  if (QUOI === 'palier3_flou_sans_fleche') $('chapo').textContent = "Palier 3, flèche interdite : comme la piste 1 (floues puis nettes), mais à l'entraînement une marque posée sur le coup à jouer est effacée. Il ne peut plus dire seulement « je joue ici » : il doit montrer autre chose.";
+  if (QUOI === 'palier3_flou_penalite') $('chapo').textContent = "Palier 3, flèche pénalisée : comme la piste 1 (floues puis nettes), mais le dessinateur paie quand il marque sur son coup ou juste à côté. Rien n'est effacé : le décideur voit le dessin tel quel. Pour que ses marques servent, il doit montrer autre chose que « je joue ici ».";
+  else if (QUOI === 'palier3_flou_sans_fleche') $('chapo').textContent = "Palier 3, flèche interdite : comme la piste 1 (floues puis nettes), mais à l'entraînement une marque posée sur le coup à jouer est effacée. Il ne peut plus dire seulement « je joue ici » : il doit montrer autre chose.";
   else if (QUOI === 'palier3_flou') $('chapo').textContent = "Palier 3, piste 1 : pendant les 10 premiers passages, ses marques sont des taches floues qu'il peut faire glisser, puis elles se resserrent ; les 5 derniers passages, elles sont nettes. Les mesures et les parties utilisent toujours des marques nettes.";
   document.querySelector('#k-accord').previousElementSibling.textContent = 'Même coup que le moteur';
   $('l-resultat').textContent = 'Le lecteur devine son coup';
@@ -177,7 +178,7 @@ function rejouer(partie) {
 }
 
 function afficher(e) {
-  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' + (QUOI.includes('flou') ? ' --flou' : '') + (QUOI.includes('sans_fleche') ? ' --sans-fleche' : '') : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
+  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' + (QUOI.includes('flou') ? ' --flou' : '') + (QUOI.includes('sans_fleche') ? ' --sans-fleche' : '') + (QUOI.includes('penalite') ? ' --penalite' : '') : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
   const [nom, vive] = ETATS[e.etat] || [e.etat, false], silence = vive && Date.now() / 1000 - e.maj > 300;
   $('etat').className = 'etat-mo' + (vive && !silence ? ' vive' : '');
   $('etat-texte').textContent = silence ? 'Sans nouvelles depuis plus de 5 min' : nom;

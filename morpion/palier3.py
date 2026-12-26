@@ -8,7 +8,8 @@ Le marqueur voit la grille et pose les points ; le décideur ne voit que la toil
 
     python -m morpion.palier3 15          # → morpion/modeles/palier3.pt, suivi en direct dans modeles/direct_palier3.json
     python -m morpion.palier3 15 --flou   # piste 1 : marques floues puis nettes → palier3_flou.pt, direct_palier3_flou.json
-    python -m morpion.palier3 15 --flou --sans-fleche   # + flèche interdite → palier3_flou_sans_fleche.pt
+    python -m morpion.palier3 15 --flou --sans-fleche   # + flèche interdite → palier3_flou_sans_fleche.pt (fuite : fiche M6)
+    python -m morpion.palier3 15 --flou --penalite      # + flèche pénalisée, rien d'effacé → palier3_flou_penalite.pt
 """
 import sys
 import time
@@ -120,15 +121,22 @@ def flou_du_passage(e, passages):
     return 1.0 * 0.05 ** (e / (n - 1)) if e < n else None
 
 
-def fichiers(flou=False, sans_fleche=False):
-    nom = "palier3" + ("_flou" if flou else "") + ("_sans_fleche" if sans_fleche else "")
+_i = np.arange(N * N)
+ZONE = torch.tensor((np.maximum(abs(_i[:, None] // N - _i[None] // N), abs(_i[:, None] % N - _i[None] % N)) <= 1).astype(np.float32))
+PRIX_FLECHE = 1.0   # la case du coup et ses 8 voisines : marquer là coûte (flèche et flèche décalée)
+
+
+def fichiers(flou=False, sans_fleche=False, penalite=False):
+    nom = "palier3" + ("_flou" if flou else "") + ("_sans_fleche" if sans_fleche else "") + ("_penalite" if penalite else "")
     return MODELES / f"{nom}.pt", MODELES / f"direct_{nom}.json"
 
 
-def entrainer(passages, graine=0, flou=False, sans_fleche=False):
+def entrainer(passages, graine=0, flou=False, sans_fleche=False, penalite=False):
     """sans_fleche : une marque posée sur le coup à jouer est effacée à l'entraînement ; elle ne peut plus servir
-    de simple flèche « je joue ici », il doit montrer autre chose."""
-    fichier, fichier_direct = fichiers(flou, sans_fleche)
+    de simple flèche « je joue ici », il doit montrer autre chose. ATTENTION : fuite, voir la fiche M6.
+    penalite : rien n'est effacé ; le marqueur paie PRIX_FLECHE × la part de ses marques posée sur le coup ou à côté.
+    Le décideur voit le dessin tel quel : aucune information tirée de la bonne réponse ne lui parvient."""
+    fichier, fichier_direct = fichiers(flou, sans_fleche, penalite)
     from morpion.mesures import mesurer
     torch.manual_seed(graine)
     torch.set_num_threads(8)
@@ -143,6 +151,7 @@ def entrainer(passages, graine=0, flou=False, sans_fleche=False):
     for e in range(passages):
         t0, ordre, pertes = time.time(), rng.permutation(len(c)), []
         f_e = flou_du_passage(e, passages) if flou else None
+        pres_coup = []
         m.train()
         for k in range(0, len(ordre) - LOT + 1, LOT):
             if k % (LOT * 20) == 0:
@@ -152,6 +161,11 @@ def entrainer(passages, graine=0, flou=False, sans_fleche=False):
             notes, encre = m(gs, dur=False, flou=f_e, interdit=cs if sans_fleche else None)
             l_coup = F.cross_entropy(notes, torch.from_numpy(cs))
             perte = l_coup + PRIX_ENCRE * encre.mean()   # un peu d'encre coûte : il ne marque que ce qui sert
+            if penalite:   # la part de chaque marque près du coup (case du coup et ses voisines), payée par le marqueur seul
+                p = F.softmax(m.marquer(gs)[0] / (f_e or 1.0), -1)                   # (B, K, 225)
+                pres = (p * ZONE[torch.from_numpy(cs)][:, None, :]).sum(-1).mean()
+                perte = perte + PRIX_FLECHE * pres
+                pres_coup.append(pres.item())
             opt.zero_grad()
             perte.backward()
             opt.step()
@@ -168,7 +182,8 @@ def entrainer(passages, graine=0, flou=False, sans_fleche=False):
         m.journal = []
         coups, issue, schemas = schema.partie_schema(m.voir, m, moteur_demo, e % 2 == 0, rng)
         analyses, m.journal = m.journal, None
-        suivi.e["historique"].append({"passage": e + 1, "perte_coup": float(np.mean(pertes)), "duree": time.time() - t0, "flou": f_e, **mes})
+        suivi.e["historique"].append({"passage": e + 1, "perte_coup": float(np.mean(pertes)), "duree": time.time() - t0, "flou": f_e,
+                                      "pres_coup_entrainement": float(np.mean(pres_coup)) if pres_coup else None, **mes})
         suivi.maj(passage=e + 1, avance=0.0, partie={"passage": e + 1, "coups": coups, "issue": issue, "schemas": schemas,
                                                      "analyses": analyses, "reseau_commence": e % 2 == 0,
                                                      "joueurs": "marqueur + décideur contre moteur (profondeur 2)"})
@@ -191,11 +206,11 @@ def charger(chemin=FICHIER):
 
 
 if __name__ == "__main__":
-    flou, sans_fleche = "--flou" in sys.argv, "--sans-fleche" in sys.argv
+    flou, sans_fleche, penalite = "--flou" in sys.argv, "--sans-fleche" in sys.argv, "--penalite" in sys.argv
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--match" in sys.argv:
-        m = charger(fichiers(flou, sans_fleche)[0])
+        m = charger(fichiers(flou, sans_fleche, penalite)[0])
         for prof in (2, 3):
             print(f"Match contre le moteur, profondeur {prof} :", match(m, prof, 20, graine=prof), flush=True)
     else:
-        entrainer(int(args[0]) if args else 15, flou=flou, sans_fleche=sans_fleche)
+        entrainer(int(args[0]) if args else 15, flou=flou, sans_fleche=sans_fleche, penalite=penalite)
