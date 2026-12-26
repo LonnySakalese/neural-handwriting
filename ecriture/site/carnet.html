@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnet d'expériences · Labo d'écriture</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+.carnet-haut { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; margin-bottom: 18px; }
+@media (max-width: 1000px) { .carnet-haut { grid-template-columns: 1fr; } }
+.carnet-haut .carte { padding: 16px 18px; }
+.carnet-haut h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gris); margin: 0 0 10px; }
+.objectif { font-size: 15px; margin: 0 0 8px; }
+.mesure { font-size: 13px; color: var(--gris); margin: 0; }
+.lecons, .regles-carnet { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.lecons li + li, .regles-carnet li + li { margin-top: 5px; }
+.filtres-carnet { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 6px 0 12px; }
+.filtres-carnet .compte { font-size: 13px; color: var(--gris); }
+.xp { background: var(--panneau); border: 1px solid var(--ligne); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+.xp > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 44px 1fr auto auto; gap: 12px; align-items: center; padding: 12px 16px; }
+.xp > summary::-webkit-details-marker { display: none; }
+.xp > summary:hover { background: #f8f8f4; }
+.xp .ident { font: 700 13px var(--mono); color: var(--encre); }
+.xp .titre-xp { font-weight: 600; font-size: 15px; }
+.xp .titre-xp small { display: block; font-weight: 400; color: var(--gris); font-size: 12.5px; margin-top: 2px; }
+.xp .reseau-xp { font-size: 12px; color: var(--gris); white-space: nowrap; }
+.badge { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid; }
+.badge.confirme { color: var(--vert); background: #edf7f0; border-color: #bfe0c9; }
+.badge.en-place { color: #fff; background: var(--vert); border-color: var(--vert); }
+.badge.echec { color: var(--rouge); background: #fbefec; border-color: #efc6bc; }
+.badge.diagnostic { color: var(--encre); background: var(--encre-pale); border-color: #c9d5f0; }
+.badge.a-faire { color: var(--or); background: #fbf4e4; border-color: #ecd9ad; }
+.xp .corps { padding: 2px 16px 16px 72px; display: grid; gap: 10px; font-size: 13.5px; line-height: 1.5; }
+@media (max-width: 700px) { .xp .corps { padding-left: 16px; } .xp > summary { grid-template-columns: 38px 1fr auto; } .xp .reseau-xp { display: none; } }
+.xp .champ b { display: block; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--gris); margin-bottom: 2px; }
+.xp .champ p { margin: 0; }
+.xp .conclusion { border-left: 3px solid var(--encre); padding: 6px 10px; background: #f7f8fc; border-radius: 0 8px 8px 0; }
+.xp.echec .conclusion { border-left-color: var(--rouge); background: #fdf6f4; }
+.xp.confirme .conclusion, .xp.en-place .conclusion { border-left-color: var(--vert); background: #f4faf6; }
+.xp code { font: 12.5px var(--mono); background: #f1f0ea; padding: 2px 6px; border-radius: 5px; }
+.xp table.donnees { font-size: 13px; }
+.bilan-note { font-size: 12.5px; color: var(--gris); margin: 8px 0 0; }
+#bilan table.donnees td.num, #bilan table.donnees th.num { white-space: normal; font-family: var(--corps); text-align: left; }
+</style>
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Carnet d'expériences</h1><p class="chapo">Chaque essai : son hypothèse, son témoin, ses chiffres et ce qu'on en retient, échecs compris.</p></div>
+
+  <div class="carnet-haut">
+    <section class="carte">
+      <h2>Le but</h2>
+      <p class="objectif" id="objectif">…</p>
+      <p class="mesure" id="mesure"></p>
+      <h2 style="margin-top:16px">Où on en est</h2>
+      <div id="bilan"></div>
+    </section>
+    <section class="carte">
+      <h2>Ce qu'on a appris</h2>
+      <ul class="lecons" id="lecons"></ul>
+      <h2 style="margin-top:16px">Règles de travail</h2>
+      <ul class="regles-carnet" id="regles"></ul>
+    </section>
+  </div>
+
+  <div class="filtres-carnet">
+    <div class="puces" id="filtres-xp" role="group" aria-label="Montrer">
+      <button type="button" class="puce" data-f="" aria-pressed="true">Tout</button>
+      <button type="button" class="puce" data-f="confirme" aria-pressed="false">Confirmés</button>
+      <button type="button" class="puce" data-f="echec" aria-pressed="false">Échecs</button>
+      <button type="button" class="puce" data-f="diagnostic" aria-pressed="false">Diagnostics</button>
+      <button type="button" class="puce" data-f="a faire" aria-pressed="false">À faire</button>
+    </div>
+    <span class="compte" id="compte"></span>
+  </div>
+  <div id="experiences"></div>
+</main>
+<script src="/commun.js"></script>
+<script>
+const echapper = s => String(s ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
+const STATUTS = { confirme: 'Confirmé', 'en place': 'En place', echec: 'Échec', diagnostic: 'Diagnostic', 'a faire': 'À faire' };
+const classe = s => s.replace(' ', '-');
+const tableau = t => t ? `<table class="donnees"><thead><tr>${t.colonnes.map((c, i) => `<th${i ? ' class="num"' : ''}>${echapper(c)}</th>`).join('')}</tr></thead>
+  <tbody>${t.lignes.map(l => `<tr>${l.map((v, i) => `<td${i ? ' class="num"' : ''}>${echapper(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '';
+const champ = (nom, v) => v ? `<div class="champ"><b>${nom}</b><p>${echapper(v)}</p></div>` : '';
+let carnet = null, filtre = '';
+
+function afficher() {
+  const l = carnet.experiences.filter(x => !filtre || x.statut === filtre || (filtre === 'confirme' && x.statut === 'en place'));
+  $('compte').textContent = `${l.length} sur ${carnet.experiences.length}`;
+  $('experiences').innerHTML = l.map(x => `<details class="xp ${classe(x.statut)}" id="${echapper(x.id)}"${location.hash === '#' + x.id ? ' open' : ''}>
+    <summary><span class="ident">${echapper(x.id)}</span><span class="titre-xp">${echapper(x.titre)}<small>${echapper(x.hypothese || x.question || '')}</small></span>
+      <span class="reseau-xp">${echapper(x.reseau)}</span><span class="badge ${classe(x.statut)}">${STATUTS[x.statut] || echapper(x.statut)}</span></summary>
+    <div class="corps">
+      ${champ('Question', x.question)}${champ('Hypothèse', x.hypothese)}${champ('Méthode', x.methode)}${champ('Témoin', x.temoin)}
+      ${x.resultats ? `<div class="champ"><b>Résultats</b>${tableau(x.resultats)}</div>` : ''}
+      ${x.conclusion ? `<div class="conclusion">${echapper(x.conclusion)}</div>` : ''}
+      ${x.commande ? `<div class="champ"><b>Commande</b><p><code>${echapper(x.commande)}</code></p></div>` : ''}
+    </div></details>`).join('');
+}
+
+$('filtres-xp').onclick = e => {
+  const b = e.target.closest('.puce'); if (!b) return;
+  filtre = b.dataset.f; [...$('filtres-xp').children].forEach(x => x.setAttribute('aria-pressed', x === b)); afficher();
+};
+
+fetch('/carnet.json').then(r => r.json()).then(c => {
+  carnet = c;
+  $('objectif').textContent = c.objectif; $('mesure').textContent = c.mesure;
+  $('lecons').innerHTML = c.lecons.map(x => `<li>${echapper(x)}</li>`).join('');
+  $('regles').innerHTML = c.regles.map(x => `<li>${echapper(x)}</li>`).join('');
+  $('bilan').innerHTML = tableau(c.bilan) + `<p class="bilan-note">${echapper(c.bilan.note)}</p>`;
+  afficher();
+}).catch(() => { $('experiences').innerHTML = '<p class="vide">Carnet illisible : vérifie ecriture/carnet.json.</p>'; });
+</script>
+</body>
+</html>

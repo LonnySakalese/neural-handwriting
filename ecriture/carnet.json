@@ -1,0 +1,157 @@
+{
+  "objectif": "Que le réseau écrive seul, sans le contrôleur : le contrôleur est du code écrit à la main, seul le réseau compte.",
+  "mesure": "Note du réseau seul : part des tracés reconnus par au moins un des deux juges (Lecteur et Juge du geste), sans contrôleur. Toujours mesurée sur des tracés neufs, jamais sur ceux qui ont servi à choisir un tour.",
+  "regles": [
+    "Une seule chose change à la fois.",
+    "Toujours un témoin : le même entraînement, sans le changement testé, depuis le même point de départ.",
+    "La note officielle se mesure sur des tracés neufs (100 ou 200 par caractère, hasard fixé).",
+    "Diagnostiquer avant de corriger : regarder les tracés, puis mesurer ce que le réseau fait au moment de l'erreur."
+  ],
+  "lecons": [
+    "Les ratés du réseau seul ne venaient pas de la forme des traits mais de leur organisation : quand lever le stylo, où le reposer, quand s'arrêter.",
+    "Donner plus de poids à ces moments clés dans la perte fait gagner 3 à 10 points selon le réseau, preuve par témoin.",
+    "L'auto-entraînement guidé par des indications de forme transmet un style au réseau (o fermé : 93 → 270 tracés conformes sur 300), sans aucune règle au moment d'écrire.",
+    "Sans garde-fou, l'auto-entraînement dérive vers ce que les juges tolèrent : le 7 s'est élargi jusqu'à 3 fois la normale.",
+    "Pondérer un instant n'aide que si la décision s'y prend : au virage du 8, la décision est déjà prise ; pondérer les virages a aggravé l'erreur.",
+    "Limite identifiée : le réseau ne sait pas où il a commencé ; c'est ce qui l'empêche de revenir croiser au bon endroit dans le 8."
+  ],
+  "bilan": {
+    "colonnes": ["Réseau", "Avant", "Après", "Ce qui a servi"],
+    "lignes": [
+      ["Minuscules", "96,6 %", "99,3 % (validé sans contrôleur, examen 99,6 %)", "moments clés + auto-entraînement (o, p, x, s)"],
+      ["Majuscules", "86,8 %", "97,9 % (essai, pas encore en place)", "moments clés"],
+      ["Chiffres", "92,9 % (8 : 53 %)", "98,2 % (examen 98,6 %, 8 : 94 %)", "moments clés + auto-entraînement (0, 8)"],
+      ["Ponctuation", "97,6 %", "—", "pas encore travaillée"]
+    ],
+    "note": "Notes du réseau seul sur 100 tracés neufs par caractère (bilan), sauf mention de l'examen sur 200."
+  },
+  "experiences": [
+    {
+      "id": "D1", "date": "2026-12-25", "reseau": "Majuscules", "statut": "diagnostic",
+      "titre": "Pourquoi X, H, A et 8 ratent sans contrôleur",
+      "question": "Le réseau seul rate X (42 %), H (43 %), A (60 %) et 8 (53 %) alors qu'avec le contrôleur tout est au-dessus de 95 %. Qu'est-ce qui rate ?",
+      "methode": "200 tracés par caractère sans contrôleur ; chaque raté reçoit une cause tirée du plan de la lettre ; galeries des ratés.",
+      "resultats": {"colonnes": ["Caractère", "Réussite", "Cause principale"], "lignes": [
+        ["X", "86/200", "2e trait mal placé (74), un seul trait (39)"],
+        ["H", "79/200", "trait suivant faux, 2 ou 4 traits"],
+        ["A", "120/200", "pas de lever pour la barre (63 sur 80 ratés)"],
+        ["8", "109/200", "s'arrête après la boucle du bas : lu 6 (79 ratés)"]]},
+      "conclusion": "Les traits eux-mêmes sont bons. Les erreurs portent sur l'organisation du tracé : lever le stylo, le reposer au bon endroit, s'arrêter. D'où l'idée de E1."
+    },
+    {
+      "id": "E1", "date": "2026-12-25", "reseau": "Majuscules", "statut": "confirme",
+      "titre": "Moments clés comptés 5 fois plus",
+      "hypothese": "Si lever le stylo, s'arrêter et le saut en l'air vers le trait suivant pèsent plus dans la perte, le réseau seul organisera mieux ses tracés.",
+      "methode": "Affinage du réseau validé, 40 tours, pas fin ; ces instants pèsent 5 fois plus dans les gradients (les pertes affichées restent non pondérées).",
+      "temoin": "Même affinage sans pondération (arrêté au tour 33 par un bug d'écriture du fichier de suivi, corrigé depuis).",
+      "resultats": {"colonnes": ["", "Moyenne réseau seul", "A", "H", "X"], "lignes": [
+        ["Départ (validé)", "87,8 %", "60 %", "43 %", "42 %"],
+        ["Témoin, tour 33", "91,4 %", "58 %", "58 %", "90 %"],
+        ["Moments ×5, tour 33", "97,3 %", "≥ 86 %", "≥ 86 %", "≥ 86 %"],
+        ["Moments ×5, tour 34, 200 tracés neufs", "97,0 %", "90 %", "94 %", "96 %"]]},
+      "conclusion": "Confirmé : le gain vient de la pondération, pas de l'entraînement en plus. Pas validé au sens strict : K et D restent sous 95 %.",
+      "commande": "python -m ecriture.groupes 7 --affiner 5"
+    },
+    {
+      "id": "E2", "date": "2026-12-25", "reseau": "Majuscules", "statut": "echec",
+      "titre": "Moments clés comptés 10 fois plus",
+      "hypothese": "Plus de poids encore aux moments clés ferait passer K, Q, M et A au-dessus de 95 %.",
+      "methode": "Reprise du meilleur tour de E1 (tour 34), pondération 10, 40 tours.",
+      "resultats": {"colonnes": ["", "Moyenne", "Q", "K", "M", "A"], "lignes": [
+        ["×5 tour 34 (200 neufs)", "97,0 %", "96 %", "89 %", "96 %", "90 %"],
+        ["×10 tour 16 (200 neufs)", "97,9 %", "90 %", "92 %", "94 %", "94 %"]]},
+      "conclusion": "Palier : environ 97 % tour après tour, comme avec 5. Ce qui reste n'est plus une question de moments clés."
+    },
+    {
+      "id": "D2", "date": "2026-12-25", "reseau": "Majuscules", "statut": "diagnostic",
+      "titre": "Le trait en trop du Q",
+      "question": "51 Q sur 200 ont un 3e trait, alors que les exemples d'entraînement n'en ont que 2. Le réseau hésite-t-il ?",
+      "methode": "Probabilité de s'arrêter (plutôt que lever le stylo) à la fin du 2e trait ; encre tracée à cet instant.",
+      "resultats": {"colonnes": ["", "Q qui s'arrête bien", "Q qui ajoute un trait"], "lignes": [
+        ["P(s'arrêter), médiane", "1,00", "0,00"],
+        ["Encre des 2 traits / référence", "0,96", "0,87"],
+        ["Longueur de la queue / référence", "0,20", "0,14"]]},
+      "conclusion": "Il ne joue pas aux dés : il est sûr de continuer. Quand la queue est trop courte, il juge la lettre inachevée d'après l'encre tracée, pas d'après la forme. Non corrigé."
+    },
+    {
+      "id": "E3", "date": "2026-12-25", "reseau": "Chiffres", "statut": "echec",
+      "titre": "Auto-entraînement, première version",
+      "hypothese": "Si le réseau s'entraîne sur ses propres tracés reconnus par les juges et conformes aux indications (0 ovale, 8 avec le haut 1,5 fois plus petit), il s'en imprègne.",
+      "methode": "Moments ×5 ; tous les 5 tours, 300 tracés de chaque chiffre ; les bons forment la moitié des exemples, pour tous les chiffres.",
+      "temoin": "Moments ×5 seuls.",
+      "resultats": {"colonnes": ["10 derniers tours", "Moyenne", "8", "5", "7"], "lignes": [
+        ["Témoin", "97,0 %", "75 %", "100 %", "100 %"],
+        ["Auto v1", "91,3 %", "100 %", "71 %", "49 %"]]},
+      "conclusion": "Le 8 est réparé, mais le 5 et le 7 dérivent : largeur du 7 de 1,4 à 3,1 (vraies écritures : 1,0). À chaque tri les juges tolèrent un peu plus, le réseau s'entraîne dessus et amplifie. Le piège classique de l'auto-entraînement, comme la dérive en RLHF."
+    },
+    {
+      "id": "E4", "date": "2026-12-25", "reseau": "Chiffres", "statut": "confirme",
+      "titre": "Auto-entraînement avec garde-fou",
+      "hypothese": "En n'auto-entraînant que les caractères qui ont une indication, avec un garde-fou de taille, on garde le gain sur le 8 sans dérive.",
+      "methode": "Seuls 0 et 8 s'auto-entraînent ; un tracé n'est gardé que si sa taille est entre le 5e et le 95e centile des vraies écritures ; 30 % des exemples.",
+      "temoin": "Moments ×5 seuls (E3).",
+      "resultats": {"colonnes": ["", "Moyenne", "8", "5", "7"], "lignes": [
+        ["Témoin, 10 derniers tours", "97,0 %", "75 %", "100 %", "100 %"],
+        ["Auto + garde-fou, 10 derniers tours", "98,4 %", "92 %", "100 %", "100 %"],
+        ["Tour 20, 100 tracés neufs", "98,1 %", "84 %", "100 %", "100 %"]]},
+      "conclusion": "Confirmé. 8 conformes à l'indication : 15 sur 300 au premier tri, environ 100 ensuite. Repris jusqu'au tour 30 (8 : 91 % sur tracés neufs), puis mis en place : examen 98,6 %, 8 à 94 %.",
+      "commande": "python -m ecriture.groupes 8 --auto 5"
+    },
+    {
+      "id": "E5", "date": "2026-12-25", "reseau": "Minuscules", "statut": "en place",
+      "titre": "Auto-entraînement des minuscules (o, p, x, s)",
+      "hypothese": "Indications : o ne sort pas de la boucle, p droit, x en deux traits, s sans trait parasite.",
+      "methode": "Même recette que E4.",
+      "temoin": "Moments ×5 seuls, même départ.",
+      "resultats": {"colonnes": ["", "Note (100 neufs)", "Validé seul", "o fermé /300", "p droit /300"], "lignes": [
+        ["Réseau validé d'avant", "96,6 %", "—", "17", "209"],
+        ["Témoin", "99,4 %", "oui, tour 10", "93", "220"],
+        ["Auto-entraîné", "99,3 %", "oui, tour 12", "270", "202"]]},
+      "conclusion": "La note vient des moments clés (le témoin fait pareil). Le style vient de l'auto-entraînement : le o fermé passe de 93 à 270 sur 300. L'indication du p était trop peu exigeante pour avoir un effet. Réseau mis en place.",
+      "commande": "python -m ecriture.groupes 6 --auto 5"
+    },
+    {
+      "id": "D3", "date": "2026-12-25", "reseau": "Chiffres", "statut": "diagnostic",
+      "titre": "Pourquoi le 8 est le plus dur",
+      "question": "Pourquoi le 8 plafonne-t-il quand tous les autres chiffres sont à 100 % ?",
+      "methode": "Mesures sur les vrais exemples et sur les tracés du réseau ; idée de Lonny : il boucle directement au lieu de faire un demi-arc.",
+      "resultats": {"colonnes": ["Mesure", "Valeur"], "lignes": [
+        ["Vrais 8 qui se recoupent", "100 % (0 : 34 %, 6 : 42 %, 3 : 6 %)"],
+        ["Vrais 8 de la façon choisie / conformes à l'indication", "46 / 14 (11 personnes)"],
+        ["Les 8 de la personne imitée (rapport bas/haut)", "0,87 et 0,95 : l'inverse de l'indication"],
+        ["Passage à mi-hauteur : réussis / ratés", "0,32 / 0,05 (bord gauche)"],
+        ["Ratés qui ne se recoupent jamais", "14 sur 16"],
+        ["Juge du geste sur de vrais 8 humains", "89 %"]]},
+      "conclusion": "Lonny avait vu juste : les ratés ne reviennent pas vers le milieu après le demi-arc ; ils longent le bord gauche et font un 6 ou un 0. Pour croiser au bon endroit, le réseau devrait savoir où il est déjà passé."
+    },
+    {
+      "id": "E6", "date": "2026-12-25", "reseau": "Chiffres", "statut": "echec",
+      "titre": "Libérer le 8 du style imité",
+      "hypothese": "La personne imitée fait le 8 à l'envers de l'indication ; apprendre les 8 conformes des autres comme s'ils étaient de sa main aiderait.",
+      "methode": "Les 14 vrais 8 conformes sont appris avec le style de la personne imitée.",
+      "temoin": "Même reprise sans ce changement.",
+      "resultats": {"colonnes": ["10 derniers tours", "8", "8 conformes gardés /300"], "lignes": [
+        ["Témoin", "95,3 %", "~90"],
+        ["8 adopté", "86,9 %", "~60"]]},
+      "conclusion": "Échec : 11 personnes, 11 façons de faire le virage ; les mélanger brouille le moment le plus délicat. Changement retiré."
+    },
+    {
+      "id": "E7", "date": "2026-12-25", "reseau": "Chiffres", "statut": "echec",
+      "titre": "Virages comptés 5 fois plus",
+      "hypothese": "Le 8 rate au virage qui ramène vers le milieu : pondérer les changements de sens de la courbe l'aiderait.",
+      "methode": "Les instants où la courbure change de sens (environ 10 % des points) pèsent 5 fois plus, en plus des moments clés.",
+      "resultats": {"colonnes": ["Sur 300 tracés de 8", "Départ", "Avec les virages"], "lignes": [
+        ["Longe le bord gauche (l'erreur)", "6,7 %", "18,7 %"],
+        ["Passage à mi-hauteur, médiane", "0,36", "0,28"],
+        ["9, 10 derniers tours", "~96 %", "~90 %"]]},
+      "conclusion": "Échec : l'erreur visée a triplé. Quand la courbe change de sens, la décision est déjà prise (pendant le demi-arc). Option gardée dans le code (--virages), non utilisée."
+    },
+    {
+      "id": "P1", "date": "", "reseau": "Tous", "statut": "a faire",
+      "titre": "Un repère « où j'ai commencé »",
+      "hypothese": "Si le réseau reçoit en entrée sa position par rapport au point de départ du trait, il saura où revenir croiser (8) et quand une lettre est finie (Q).",
+      "methode": "Nouvelle entrée du réseau ; réaffinage des 4 réseaux ; témoin sans la nouvelle entrée ; critère fixé avant : 8 au-dessus de 95 % sur 200 tracés neufs.",
+      "conclusion": "Chantier d'architecture, à faire une seule fois et proprement."
+    }
+  ]
+}

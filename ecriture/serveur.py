@@ -21,7 +21,7 @@ PORT = 8766
 SITE = Path(__file__).with_name("site")
 FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text/html"), "/notes": ("notes.html", "text/html"),
             "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
-            "/entrainement": ("entrainement.html", "text/html"),
+            "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"),
             "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
         3: ["glace", "jolis", "cageots"],
@@ -105,6 +105,8 @@ class Serveur(BaseHTTPRequestHandler):
             if not bilan.exists():
                 return self._repondre(404, {"erreur": "pas de bilan : python -m ecriture.bilan"})
             return self._repondre(200, bilan.read_bytes())
+        if chemin == "/carnet.json":
+            return self._repondre(200, Path(__file__).with_name("carnet.json").read_bytes())
         if chemin == "/direct":
             return self._repondre(200, FICHIER_DIRECT.read_bytes() if FICHIER_DIRECT.exists() else b'{"etat":"aucun"}')
         if chemin == "/infos":

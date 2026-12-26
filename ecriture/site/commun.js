@@ -8,8 +8,9 @@ const ICONES = {
   '/entrainement': '<path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/>',
   '/reseau': '<circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 4M7 17l3-4M14 11l3-4M14 13l3 4"/>',
   '/comment': '<path d="M4 5h16M4 10h16M4 15h10M4 20h7"/>',
+  '/carnet': '<path d="M6 3h11a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v18M11 8h5M11 12h5"/>',
 };
-const PAGES = [['/', 'Tableau de bord'], ['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/reseau', 'Dans le réseau'], ['/comment', 'Documentation']];
+const PAGES = [['/', 'Tableau de bord'], ['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/reseau', 'Dans le réseau'], ['/carnet', "Carnet d'expériences"], ['/comment', 'Documentation']];
 const PLUME = `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#2f55c0"/><path d="M9 23c3-1 5-4 7-7l5-6 2 2-6 5c-3 2-6 4-7 7z" fill="#fff"/><path d="M8.5 24.5l2-2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const ETATS_DIRECT = { preparation: ['Préparation', 'vive'], apprentissage: ['Apprentissage', 'vive'], 'test seul': ['Test du réseau seul', 'vive'], auto: ['Auto-entraînement', 'vive'],
   'test avec contrôleur': ['Test avec contrôleur', 'vive'], examen: ['Examen', 'vive'], valide: ['Validé', 'ok'], echec: ['Non validé', 'ko'], arrete: ['Arrêté', 'ko'], aucun: ['Aucun', ''] };
