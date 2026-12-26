@@ -178,7 +178,7 @@ function pageEntiere(p) {
   const r = p.reseau[String(p.soin_page)] || Object.values(p.reseau).pop(), h = p.humains;
   const fr = (v, n) => v.toLocaleString('fr-FR', { minimumFractionDigits: n, maximumFractionDigits: n });
   const f = { ligne: v => fr(v, 2), taille: v => pc(v), pente: v => fr(v, 1) + '°' };
-  const noms = { ligne: 'Ligne de base', taille: 'Taille des petites lettres', pente: 'Pente des lettres à hampe' };
+  const noms = { ligne: 'Ligne de base', taille: 'Taille des petites lettres', pente: 'Pente (chaque lettre comparée à elle-même)' };
   const case_ = (k, v) => `<td class="num" style="color:${v <= h.mediane[k] ? 'var(--vert)' : 'var(--rouge)'}">${f[k](v)}</td>`;
   $('pe-humains').textContent = `${h.personnes} vraies personnes`;
   $('pe-lignes').innerHTML = Object.keys(noms).map(k => `<tr><td>${noms[k]}</td><td class="num">${f[k](h.mediane[k])}</td><td class="num">${f[k](h.imitee[k])}</td>${case_(k, r.brut[k])}${case_(k, r.mise_en_page[k])}</tr>`).join('');

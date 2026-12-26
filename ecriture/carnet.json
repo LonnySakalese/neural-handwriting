@@ -595,7 +595,7 @@
       "statut": "confirme",
       "titre": "La page entière : ligne de base, taille, pente",
       "question": "Les juges notent chaque caractère seul. Les lettres se tiennent-elles ensemble comme chez de vraies personnes ?",
-      "methode": "Trois écarts sur tous les caractères d'un même scripteur : ligne (écart-type du point le plus bas des caractères qui touchent la ligne, en hauteur de x), taille (écart des hauteurs des petites lettres, en part de leur moyenne), pente (écart-type de la pente de l, h, k, b, d, t, en degrés). Vraies personnes : les 60 de UJI, chacune mesurée sur ses propres lettres. Réseau : 10 passages de tous ces caractères, sans contrôleur. Plus c'est bas, plus c'est régulier.",
+      "methode": "Trois écarts sur tous les caractères d'un même scripteur : ligne (écart-type du point le plus bas des caractères qui touchent la ligne, en hauteur de x), taille (écart des hauteurs des petites lettres, en part de leur moyenne), pente (pour chaque lettre l, h, k, b, d, t, l'écart-type de sa pente d'un exemple à l'autre, en degrés). Vraies personnes : les 60 de UJI, chacune mesurée sur ses propres lettres. Réseau : 10 passages de tous ces caractères, 2 exemples de chacun, sans contrôleur. Plus c'est bas, plus c'est régulier.",
       "temoin": "Les vraies personnes (médiane des 60) et la personne imitée.",
       "resultats": {
         "colonnes": [
@@ -610,7 +610,7 @@
             "Ligne de base",
             "0,16",
             "0,15",
-            "0,15",
+            "0,16",
             "0 (par construction)"
           ],
           [
@@ -621,15 +621,15 @@
             "13 %"
           ],
           [
-            "Pente des lettres à hampe",
-            "8,5°",
-            "9,8°",
-            "10,6°",
-            "10,6°"
+            "Pente (chaque lettre comparée à elle-même)",
+            "2,4°",
+            "2,4°",
+            "2,2°",
+            "2,2°"
           ]
         ]
       },
-      "conclusion": "Surprise : la ligne de base et la taille du réseau sont déjà au niveau humain, et même plus régulières que la médiane des 60 personnes (au soin 0,8 aussi : ligne 0,16, taille 14 %). L'air négligé ne venait donc pas des lettres entre elles, mais de quelques caractères posés trop haut ou trop bas (majuscules, chiffres, le !), que la mise en page règle (fiche D4). Le vrai point faible est la pente : le réseau penche ses lettres de façon plus irrégulière que les humains (10,6° contre 8,5°, et 11,2° au soin 0,8). On ne la corrige pas dans la mise en page : redresser une lettre changerait sa forme. Limites : les vraies personnes ont écrit chaque caractère seul, dans une case, ce qui gonfle sans doute leurs écarts de ligne ; la pente est estimée grossièrement (une droite à travers tous les points de la lettre). Prochaine piste : apprendre la pente au réseau, ou la mesurer pendant l'entraînement.",
+      "conclusion": "Les trois écarts sont au niveau humain au soin 0,9 : ligne 0,16 contre 0,16 pour la médiane des 60 personnes, taille 13 % contre 17 %, pente 2,2° contre 2,4°. Au soin 0,8, la ligne est un peu au-dessus (0,17). L'air négligé ne venait donc pas des lettres entre elles, mais de quelques caractères posés trop haut ou trop bas (majuscules, chiffres, le !), que la mise en page règle (fiche D4). Erreur de mesure corrigée grâce à Lonny : la première version mélangeait la pente de toutes les lettres à hampe et trouvait le réseau plus irrégulier (10,6° contre 8,5°). Mais « chaque lettre n'a pas la même pente » : un b et un l ne penchent pas pareil par nature. Comparée lettre par lettre, à nombre d'exemples égal (2 par lettre, comme les vraies personnes), la pente du réseau est aussi régulière que celle des humains. Limites : les vraies personnes ont écrit chaque caractère seul, dans une case ; la pente est estimée grossièrement (une droite à travers tous les points de la lettre) ; et dans un vrai mot, la pente dépend aussi des lettres voisines, ce que des caractères isolés ne montrent pas.",
       "commande": "python -m ecriture.page"
     },
     {

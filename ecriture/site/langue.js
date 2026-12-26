@@ -402,7 +402,7 @@ const EN = {
   'Grille': 'Board',
   'La page entière': 'The whole page', 'Écart': 'Spread', '# vraies personnes': '# real people', 'Personne imitée': 'Imitated person',
   'Avec la mise en page': 'With the layout', 'Ligne de base': 'Baseline', 'Taille des petites lettres': 'Size of small letters',
-  'Pente des lettres à hampe': 'Slant of tall letters',
+  'Pente (chaque lettre comparée à elle-même)': 'Slant (each letter compared with itself)',
   "Ce que les juges ne voient pas : la régularité des lettres entre elles. Plus c'est bas, plus c'est régulier.": 'What the judges cannot see: how regular the letters are with each other. Lower is more regular.',
   "Vraies personnes : la médiane, chacune ayant écrit chaque caractère seul, dans une case. Avec la mise en page, la ligne est à # par construction : le code pose chaque caractère sur la ligne.":
     'Real people: the median; each of them wrote every character alone, in a box. With the layout, the baseline is # by construction: the code sets each character on the line.', 'Pire': 'Weakest',

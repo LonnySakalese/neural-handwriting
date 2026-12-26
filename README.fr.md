@@ -51,11 +51,12 @@ la régularité des lettres entre elles, comparée aux mêmes 60 personnes (plus
 
 | Écart | 60 personnes (médiane) | Personne imitée | Réseau seul |
 |---|---|---|---|
-| Ligne de base (hauteur de x) | 0,16 | 0,15 | 0,15 |
+| Ligne de base (hauteur de x) | 0,16 | 0,15 | 0,16 |
 | Taille des petites lettres | 17 % | 14 % | 13 % |
-| Pente des lettres à hampe | 8,5° | 9,8° | **10,6°** |
+| Pente (chaque lettre comparée à elle-même) | 2,4° | 2,4° | 2,2° |
 
-La ligne et la taille sont au niveau humain ; la pente est le point faible. Dans les phrases, une petite mise en page pose
+Les trois sont au niveau humain. Une première version mélangeait la pente de toutes les lettres à hampe et trouvait à tort
+le réseau irrégulier ; mais un b et un l ne penchent pas pareil par nature : chaque lettre est donc comparée à elle-même. Dans les phrases, une petite mise en page pose
 chaque caractère sur la ligne (un décalage seulement ; les formes sont celles du réseau), et les pages sont écrites au soin 0,9,
 que les juges lisent aussi mieux : 99,1 % contre 98,3 % à 0,8, le réglage des notes officielles (fiches D4 et E10).
 

@@ -4,7 +4,9 @@ Les juges notent chaque caractère seul. Ici on regarde ce qu'ils ne voient pas,
 scripteur, comparé à de vraies personnes (UJI : 60 personnes, mises à la même échelle et sur la même ligne) :
 - ligne : l'écart-type du point le plus bas des caractères qui doivent toucher la ligne (en hauteur de « x ») ;
 - taille : l'écart des hauteurs des petites lettres (a, c, e, m, n…), en part de leur hauteur moyenne ;
-- pente : l'écart-type de la pente des lettres à hampe (l, h, k, b, d, t), en degrés.
+- pente : pour chaque lettre à hampe (l, h, k, b, d, t), l'écart-type de sa pente d'un exemple à l'autre, en degrés,
+  moyenné sur ces lettres. Chaque lettre est comparée à elle-même : un b et un l n'ont pas la même pente naturelle.
+Comme les vraies personnes n'ont que 2 exemples de chaque caractère, le réseau en écrit 2 aussi, sur 10 passages.
 Plus c'est bas, plus la page est régulière. Limite : les vraies personnes ont écrit chaque caractère seul, dans une case.
 Écrit modeles/page.json.
 """
@@ -23,7 +25,7 @@ TIRAGES = 10
 
 def mesures(lettres):
     """lettres : [(caractère, traits)] d'un même scripteur. {ligne, taille, pente} : plus c'est bas, plus c'est régulier."""
-    bas, hauteurs, pentes = [], [], []
+    bas, hauteurs, pentes = [], [], {}
     for c, traits in lettres:
         p = np.vstack(traits)
         if c in POSES:
@@ -32,8 +34,9 @@ def mesures(lettres):
             hauteurs.append(np.ptp(p[:, 1]))
         if c in HAMPES:
             x, y = p[:, 0] - p[:, 0].mean(), p[:, 1] - p[:, 1].mean()
-            pentes.append(np.degrees(np.arctan((x @ y) / max(y @ y, 1e-9))))
-    return {"ligne": float(np.std(bas)), "taille": float(np.std(hauteurs) / np.mean(hauteurs)), "pente": float(np.std(pentes))}
+            pentes.setdefault(c, []).append(np.degrees(np.arctan((x @ y) / max(y @ y, 1e-9))))
+    pente = np.mean([np.std(v) for v in pentes.values() if len(v) > 1]) if any(len(v) > 1 for v in pentes.values()) else 0.0
+    return {"ligne": float(np.std(bas)), "taille": float(np.std(hauteurs) / np.mean(hauteurs)), "pente": float(pente)}
 
 
 def humains():
@@ -47,7 +50,7 @@ def humains():
 
 def reseau(plume, soin, tirages=TIRAGES):
     """Moyenne des mesures sur `tirages` passages de tous les caractères concernés : réseau brut, et avec la mise en page."""
-    texte = "".join(sorted(set(plume.alphabet) & (POSES | set(HAMPES)))) * 3
+    texte = "".join(sorted(set(plume.alphabet) & (POSES | set(HAMPES)))) * 2
     brut, pose = [], []
     for graine in range(tirages):
         lettres = [(c, en_traits(*d)) for c, d in zip(texte, plume.tracer(texte, PERSONNE, soin, graine, controle=False))]

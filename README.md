@@ -50,11 +50,12 @@ how regular the letters are with each other, compared with the same 60 people (l
 
 | Spread | 60 people (median) | Imitated person | Network alone |
 |---|---|---|---|
-| Baseline (x-heights) | 0.16 | 0.15 | 0.15 |
+| Baseline (x-heights) | 0.16 | 0.15 | 0.16 |
 | Size of small letters | 17% | 14% | 13% |
-| Slant of tall letters | 8.5° | 9.8° | **10.6°** |
+| Slant (each letter compared with itself) | 2.4° | 2.4° | 2.2° |
 
-Baseline and size are at human level; the slant is the weak point. In sentences, a small layout step sets each character
+All three are at human level. A first version mixed the slant of all tall letters and wrongly found the network irregular;
+but a b and an l do not lean the same way by nature, so each letter is now compared with itself. In sentences, a small layout step sets each character
 on the line (a shift only; the shapes are the network's), and pages are written at care 0.9, which the judges also read
 better: 99.1% against 98.3% at 0.8, the setting of the official scores (log sheets D4 and E10).
 
