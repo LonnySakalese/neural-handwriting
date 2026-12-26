@@ -31,7 +31,7 @@ table.donnees td.gagne { color: var(--vert); font-weight: 700; }
 <body>
 <main class="large">
   <div class="tete-page"><h1>Entraînement morpion</h1><p class="chapo" id="chapo">Étape 1 : le réseau témoin apprend à jouer sans dessin, en imitant le moteur. Se met à jour toute seule.</p></div>
-  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a><a href="?quoi=palier3_flou" id="o-palier3_flou">Palier 3 · piste 1 : floues puis nettes</a></nav>
+  <nav class="onglets-mo"><a href="?" id="o-temoin">Étape 1 · témoin sans dessin</a><a href="?quoi=schema" id="o-schema">Palier 1 · il dessine ce qu'il voit</a><a href="?quoi=palier2" id="o-palier2">Palier 2 · il joue en regardant son schéma</a><a href="?quoi=palier3" id="o-palier3">Palier 3 · ses marques libres</a><a href="?quoi=palier3_flou" id="o-palier3_flou">Palier 3 · piste 1 : floues puis nettes</a><a href="?quoi=palier3_flou_sans_fleche" id="o-palier3_flou_sans_fleche">Palier 3 · flèche interdite</a></nav>
 
   <div class="haut-mo">
     <section class="carte mo">
@@ -79,7 +79,7 @@ const pc = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
 const virgule = (v, n = 2) => v.toFixed(n).replace('.', ',');
 const ETATS = { apprentissage: ['Apprentissage en cours', true], match: ['Matchs contre le moteur', true], fini: ['Terminé', false] };
 let derniere = null, anim = null, vu = 0;
-const QUOI = new URLSearchParams(location.search).get('quoi'), P3 = QUOI === 'palier3' || QUOI === 'palier3_flou', P2 = QUOI === 'palier2' || P3, DESSIN = QUOI === 'dessin' || P2, SCHEMA = QUOI === 'schema';
+const QUOI = new URLSearchParams(location.search).get('quoi'), P3 = (QUOI || '').startsWith('palier3'), P2 = QUOI === 'palier2' || P3, DESSIN = QUOI === 'dessin' || P2, SCHEMA = QUOI === 'schema';
 let vueSchema = 'dessin';
 ($(SCHEMA ? 'o-schema' : P3 ? 'o-' + QUOI : P2 ? 'o-palier2' : 'o-temoin') || {}).classList?.add('actif');
 if (SCHEMA) {
@@ -116,7 +116,8 @@ const nomCase = i => 'ABCDEFGHIJKLMNO'[i % N] + (N - Math.floor(i / N));
 const NOMS_ETIQ = { gagne: 'la case qui gagne', bloque: 'la case qui bloque un 4', 'trou de son 3': 'le trou de son 3', 'trou du 3 adverse': 'le trou du 3 adverse', croisement: 'un croisement de lignes', pion: 'un pion déjà posé', autre: 'rien de connu' };
 if (P3) {
   $('chapo').textContent = "Palier 3 : en plus du schéma des lignes, il pose 3 marques vertes que personne ne corrige. Son seul but : jouer le bon coup. On regarde ce qu'il invente. Se met à jour toute seule.";
-  if (QUOI === 'palier3_flou') $('chapo').textContent = "Palier 3, piste 1 : pendant les 10 premiers passages, ses marques sont des taches floues qu'il peut faire glisser, puis elles se resserrent ; les 5 derniers passages, elles sont nettes. Les mesures et les parties utilisent toujours des marques nettes.";
+  if (QUOI === 'palier3_flou_sans_fleche') $('chapo').textContent = "Palier 3, flèche interdite : comme la piste 1 (floues puis nettes), mais à l'entraînement une marque posée sur le coup à jouer est effacée. Il ne peut plus dire seulement « je joue ici » : il doit montrer autre chose.";
+  else if (QUOI === 'palier3_flou') $('chapo').textContent = "Palier 3, piste 1 : pendant les 10 premiers passages, ses marques sont des taches floues qu'il peut faire glisser, puis elles se resserrent ; les 5 derniers passages, elles sont nettes. Les mesures et les parties utilisent toujours des marques nettes.";
   document.querySelector('#k-accord').previousElementSibling.textContent = 'Même coup que le moteur';
   $('l-resultat').textContent = 'Le lecteur devine son coup';
   $('explique-kpi').innerHTML = "<b>Même coup que le moteur</b> : sa force (témoin sans dessin : 46,8 % ; lignes seules, palier 2 : 37,8 %). <b>Le lecteur devine son coup</b> : un programme tout simple regarde le dessin et parie sur la marque verte la plus appuyée. Plus c'est haut, plus le dessin dit clairement ce qu'il va faire.";
@@ -159,7 +160,7 @@ function plateau(partie, jusqua) {
     });
   }
   $('detail-coup').innerHTML = an ? `<b>Coup ${jusqua} : il joue ${nomCase(an.coup)}</b>${an.illegal ? ' (son premier choix était une case prise)' : ''}. Le lecteur avait parié sur ${nomCase(an.lecteur)} ${an.lecteur === an.coup ? '<b style="color:var(--vert)">: gagné</b>' : ': raté'}.<br>` +
-    an.marques.map((q, k) => `Marque ${k + 1} : ${nomCase(q.case)}, encre ${Math.round(q.encre * 100)} %, sur ${NOMS_ETIQ[q.etiquette]}${q.sur_coup ? ' = son coup' : ''}. ${q.encre < 0.5 ? 'Trop pâle pour compter.' : q.gomme_change ? '<b>Effacée, il change de coup.</b>' : 'Effacée, il joue pareil.'}`).join('<br>') : (P3 ? 'Avance coup par coup : sur chaque coup du réseau, on voit ses marques et ce qu\'elles veulent dire.' : '');
+    an.marques.map((q, k) => `Marque ${k + 1} : ${nomCase(q.case)}, encre ${Math.round(q.encre * 100)} %, sur ${NOMS_ETIQ[q.etiquette]}${q.sur_coup ? ' = son coup' : q.a_cote ? ', juste à côté de son coup' : ''}. ${q.encre < 0.5 ? 'Trop pâle pour compter.' : q.gomme_change ? '<b>Effacée, il change de coup.</b>' : 'Effacée, il joue pareil.'}`).join('<br>') : (P3 ? 'Avance coup par coup : sur chaque coup du réseau, on voit ses marques et ce qu\'elles veulent dire.' : '');
   const d = partie && partie.dessins && dessinsParCoup(partie)[jusqua - 1];
   if (d) {
     const px = v => M + v / 4 * C;  // 4 pixels de toile par case
@@ -176,7 +177,7 @@ function rejouer(partie) {
 }
 
 function afficher(e) {
-  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' + (QUOI === 'palier3_flou' ? ' --flou' : '') : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
+  if (!e || e.etat === 'aucun') { $('etat-texte').textContent = 'Aucun entraînement : ' + (SCHEMA ? 'python -m morpion.schema 12' : P3 ? 'python -m morpion.palier3 15' + (QUOI.includes('flou') ? ' --flou' : '') + (QUOI.includes('sans_fleche') ? ' --sans-fleche' : '') : P2 ? 'python -m morpion.palier2 15' : DESSIN ? 'python -m morpion.dessin 20' : 'python -m morpion.apprendre 30'); return; }
   const [nom, vive] = ETATS[e.etat] || [e.etat, false], silence = vive && Date.now() / 1000 - e.maj > 300;
   $('etat').className = 'etat-mo' + (vive && !silence ? ' vive' : '');
   $('etat-texte').textContent = silence ? 'Sans nouvelles depuis plus de 5 min' : nom;
@@ -215,6 +216,7 @@ function afficher(e) {
       '<tr><td colspan="4"><b>4. Ce qu\'il marque</b></td></tr>' +
       Object.entries(et).filter(([k]) => k !== 'sur son coup').sort((a, b) => b[1] - a[1]).map(([k, v]) => L(NOMS_ETIQ[k] || k, pc(v), '', 'part des marques posées')).join('') +
       L('… dont sur le coup qu\'il va jouer', pc(et['sur son coup'] || 0), '', 'une simple flèche « je joue ici »') +
+      L('… dont juste à côté de son coup', pc(et['à côté de son coup'] || 0), '', 'une flèche décalée d\'une case : la ruse à surveiller') +
       '</tbody></table>' +
       (Object.keys(e.matchs || {}).length ? '<h2 style="margin-top:14px">Matchs contre le moteur</h2><table class="donnees"><thead><tr><th>Moteur</th><th class="num">Gagnées</th><th class="num">Nulles</th><th class="num">Perdues</th></tr></thead><tbody>' +
         Object.entries(e.matchs).map(([p, r]) => `<tr><td>profondeur ${p}</td><td class="num gagne">${r.gagnees}</td><td class="num">${r.nulles}</td><td class="num">${r.perdues}</td></tr>`).join('') + '</tbody></table>' : '') +

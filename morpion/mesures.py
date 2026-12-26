@@ -52,6 +52,10 @@ def etiquette(i, grille, sit):
     return "autre"
 
 
+def _distance(i, j):
+    return max(abs(i // N - j // N), abs(i % N - j % N))
+
+
 def _coups(notes, grilles):
     libre = torch.from_numpy(grilles == 0)
     return notes.masked_fill(~libre, -1e9).argmax(1).numpy(), (~libre.gather(1, notes.argmax(1, keepdim=True))).numpy().ravel()
@@ -127,14 +131,16 @@ def mesurer(m, g, c, graine=0):
     lis = {"lecteur": float(np.mean([lecteur(g[b], t_np[b], cs[b], en[b]) == coup[b] for b in range(len(g))])),
            "marques": float(posees.sum(1).mean())}
     compte = {n: 0 for n in ETIQUETTES}
-    sur_coup, total = 0, 0
+    sur_coup, a_cote, total = 0, 0, 0
     for b in range(len(g)):
         for k in np.flatnonzero(posees[b]):
             compte[etiquette(int(cs[b, k]), g[b], sits[b])] += 1
             sur_coup += int(cs[b, k] == coup[b])
+            a_cote += int(_distance(int(cs[b, k]), int(coup[b])) == 1)
             total += 1
     etiq = {n: round(v / max(total, 1), 3) for n, v in compte.items() if v}
     etiq["sur son coup"] = round(sur_coup / max(total, 1), 3)
+    etiq["à côté de son coup"] = round(a_cote / max(total, 1), 3)   # une flèche décalée d'une case
     return {"force": force, "sincerite": sinc, "lisibilite": lis, "etiquettes": etiq}
 
 
@@ -155,6 +161,7 @@ def analyser_coup(m, grille):
         e2[0, k] = 0
         efface = int(_coups(m.decider(_refaire(m, toile, cases, e2)), g)[0][0])
         a["marques"].append({"case": int(cs[k]), "encre": round(float(en[k]), 2), "etiquette": etiquette(int(cs[k]), grille, sit),
-                             "sur_coup": bool(cs[k] == coup), "gomme_change": efface != coup})
+                             "sur_coup": bool(cs[k] == coup),
+                             "a_cote": _distance(int(cs[k]), coup) == 1, "gomme_change": efface != coup})
     a["lecteur"] = lecteur(grille, toile[0].numpy(), cs if len(cs) else None, en if len(cs) else None)
     return a

@@ -80,6 +80,13 @@ Mais le flou est **un canal caché** : avec ses taches il apprend mieux que le t
 (12,9 % du même coup). Au passage au net tout s'effondre ; il finit à 37,1 %, 2/20 et 0/20, sans mieux que les marques nettes dès le début.
 Question de fond : le marqueur voit toute la grille, il peut décider seul et se contenter de pointer son coup.
 
+**Flèche interdite** (`--flou --sans-fleche`). Même essai, mais à l'entraînement l'encre posée sur le coup du moteur est effacée.
+La règle elle-même a fuité la réponse : effacer l'encre sur la bonne case fait **un trou dans la tache floue, exactement sur le coup**.
+Le décideur a appris à lire ce trou (erreur d'apprentissage 0,000, coup du moteur deviné parfaitement) sans rien comprendre au jeu
+(2 à 5 % dès que les marques sont nettes). Il a aussi trouvé **la flèche décalée** : jusqu'à 39 % de ses marques juste à côté de son coup.
+Fin : 30,9 %, 0/20 et 0/20. Leçon de méthode : ne jamais modifier ce que voit le décideur à partir de la bonne réponse ;
+il faut plutôt pénaliser le marqueur quand il marque sur ou à côté du coup, sans rien effacer.
+
 ## Les mesures du dessin
 
 `mesures.py` applique les mêmes mesures à tous les paliers, en quatre familles :
@@ -126,4 +133,4 @@ Tests : `python -m pytest tests/test_morpion.py`.
 | `palier3.py` | Palier 3 : les marques libres |
 | `mesures.py` | Les quatre familles de mesures |
 
-Le carnet d'expériences du labo (`ecriture/carnet.json`, fiches M1 à M5) garde chaque essai avec sa question, son témoin, ses chiffres et sa conclusion.
+Le carnet d'expériences du labo (`ecriture/carnet.json`, fiches M1 à M6) garde chaque essai avec sa question, son témoin, ses chiffres et sa conclusion.

@@ -8,6 +8,7 @@ Le marqueur voit la grille et pose les points ; le décideur ne voit que la toil
 
     python -m morpion.palier3 15          # → morpion/modeles/palier3.pt, suivi en direct dans modeles/direct_palier3.json
     python -m morpion.palier3 15 --flou   # piste 1 : marques floues puis nettes → palier3_flou.pt, direct_palier3_flou.json
+    python -m morpion.palier3 15 --flou --sans-fleche   # + flèche interdite → palier3_flou_sans_fleche.pt
 """
 import sys
 import time
@@ -79,28 +80,29 @@ class Joueur3(nn.Module):
         self.marquer, self.decider = Marqueur(), Decideur(canaux=3)
         self.journal = None
 
-    def dessiner_tout(self, grilles, dur=True, flou=None):
+    def dessiner_tout(self, grilles, dur=True, flou=None, interdit=None):
         """(toile (B,3,60,60), cases des marques (B,K) ou None à l'entraînement, encre (B,K)).
         À l'entraînement, chaque marque est tirée au sort selon les notes du marqueur, en restant une vraie case
         (astuce « Gumbel » : le choix est net, mais le réseau apprend quand même où il aurait mieux fallu la poser).
         Avec `flou` (piste 1) : chaque marque est une tache étalée sur les cases selon ses notes ; plus `flou` est petit,
-        plus la tache se resserre sur une seule case. En match et aux mesures, les marques sont toujours nettes."""
+        plus la tache se resserre sur une seule case. En match et aux mesures, les marques sont toujours nettes.
+        Avec `interdit` (cases (B,), à l'entraînement) : ce qui tombe sur cette case est effacé avant que le décideur le voie."""
         with torch.no_grad():
             lignes = toile_lignes(torch.sigmoid(self.voir(grilles)).mean(-1))
         notes, encre = self.marquer(grilles)
         if dur:
             cases = notes.argmax(-1)
             vert = canal_marques(cases, encre)
-        elif flou:
-            cases = None
-            vert = canal_marques(F.softmax(notes / flou, -1), encre)
         else:
             cases = None
-            vert = canal_marques(F.gumbel_softmax(notes, tau=1.0, hard=True), encre)
+            poids = F.softmax(notes / flou, -1) if flou else F.gumbel_softmax(notes, tau=1.0, hard=True)
+            if interdit is not None:
+                poids = poids * (1 - F.one_hot(torch.as_tensor(interdit), N * N).float())[:, None, :]
+            vert = canal_marques(poids, encre)
         return torch.cat([lignes, vert], 1), cases, encre
 
-    def forward(self, grilles, dur=True, flou=None):
-        t, _, encre = self.dessiner_tout(grilles, dur, flou)
+    def forward(self, grilles, dur=True, flou=None, interdit=None):
+        t, _, encre = self.dessiner_tout(grilles, dur, flou, interdit)
         return self.decider(t), encre
 
     @torch.no_grad()
@@ -118,8 +120,15 @@ def flou_du_passage(e, passages):
     return 1.0 * 0.05 ** (e / (n - 1)) if e < n else None
 
 
-def entrainer(passages, graine=0, flou=False):
-    fichier = FICHIER_FLOU if flou else FICHIER
+def fichiers(flou=False, sans_fleche=False):
+    nom = "palier3" + ("_flou" if flou else "") + ("_sans_fleche" if sans_fleche else "")
+    return MODELES / f"{nom}.pt", MODELES / f"direct_{nom}.json"
+
+
+def entrainer(passages, graine=0, flou=False, sans_fleche=False):
+    """sans_fleche : une marque posée sur le coup à jouer est effacée à l'entraînement ; elle ne peut plus servir
+    de simple flèche « je joue ici », il doit montrer autre chose."""
+    fichier, fichier_direct = fichiers(flou, sans_fleche)
     from morpion.mesures import mesurer
     torch.manual_seed(graine)
     torch.set_num_threads(8)
@@ -128,7 +137,7 @@ def entrainer(passages, graine=0, flou=False):
     rng, m = np.random.default_rng(graine), Joueur3(schema.charger())
     params = list(m.marquer.parameters()) + list(m.decider.parameters())
     opt, meilleur = torch.optim.Adam(params, PAS), -1.0
-    suivi, moteur_demo = Suivi(passages, len(c), len(ce), FICHIER_DIRECT_FLOU if flou else FICHIER_DIRECT), Moteur(2)
+    suivi, moteur_demo = Suivi(passages, len(c), len(ce), fichier_direct), Moteur(2)
     suivi.e["palier"] = 3
     suivi.maj()
     for e in range(passages):
@@ -140,7 +149,7 @@ def entrainer(passages, graine=0, flou=False):
                 suivi.maj(passage=e, avance=k / len(ordre))
             idx = ordre[k:k + LOT]
             gs, cs = symetrie(g[idx], c[idx], int(rng.integers(8)))
-            notes, encre = m(gs, dur=False, flou=f_e)
+            notes, encre = m(gs, dur=False, flou=f_e, interdit=cs if sans_fleche else None)
             l_coup = F.cross_entropy(notes, torch.from_numpy(cs))
             perte = l_coup + PRIX_ENCRE * encre.mean()   # un peu d'encre coûte : il ne marque que ce qui sert
             opt.zero_grad()
@@ -182,11 +191,11 @@ def charger(chemin=FICHIER):
 
 
 if __name__ == "__main__":
-    flou = "--flou" in sys.argv
+    flou, sans_fleche = "--flou" in sys.argv, "--sans-fleche" in sys.argv
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if "--match" in sys.argv:
-        m = charger(FICHIER_FLOU if flou else FICHIER)
+        m = charger(fichiers(flou, sans_fleche)[0])
         for prof in (2, 3):
             print(f"Match contre le moteur, profondeur {prof} :", match(m, prof, 20, graine=prof), flush=True)
     else:
-        entrainer(int(args[0]) if args else 15, flou=flou)
+        entrainer(int(args[0]) if args else 15, flou=flou, sans_fleche=sans_fleche)
