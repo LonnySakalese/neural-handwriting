@@ -151,6 +151,12 @@ class Serveur(BaseHTTPRequestHandler):
             return self._repondre(200, (anglais if en else Path(__file__).with_name("carnet.json")).read_bytes())
         if chemin == "/mon-ecriture/etat":
             return self._repondre(200, self.apprentissage)
+        if chemin == "/mon-ecriture/donnees":   # ce qui est sur le disque, pour que la page récupère ce qu'elle aurait perdu
+            nom = parse_qs(morceaux.query).get("nom", [""])[0]
+            fichier = DOSSIER_STYLES / f"{nom}.donnees.json"
+            if not NOM_ECRITURE.fullmatch(nom) or not fichier.exists():
+                return self._repondre(404, {"erreur": "rien sur le disque"})
+            return self._repondre(200, fichier.read_bytes())
         if chemin == "/mon-ecriture/comparaison":
             nom = parse_qs(morceaux.query).get("nom", [""])[0]
             if not NOM_ECRITURE.fullmatch(nom):

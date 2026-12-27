@@ -500,3 +500,18 @@ def test_mesures_du_geste_d_une_phrase():
     vieux = [[[x, y, t - t0, p] for x, y, t, p in tr] for tr in traits]
     r2 = mesurer(vieux, "oo oo", ligne=100, unite=u)
     assert r2["releve"] is None and r2["duree"] is None and r2["duree_trait"] == pytest.approx(390)
+
+
+def test_rien_ne_se_perd_en_enregistrant(tmp_path, monkeypatch):
+    """Un enregistrement qui perd un essai garde d'abord l'ancien fichier dans archives/ ; les places des essais restent."""
+    import json
+    from ecriture import style
+    monkeypatch.setattr(style, "DOSSIER_STYLES", tmp_path)
+    plein = {"lettres": {"a": [[[[1, 2, 3, 0.5]]], [[[4, 5, 6, 0.5]]]]}, "phrases": {"0-0": {"texte": "x", "traits": [[[1, 1, 1, 0.5]]]}}}
+    style.sauver_donnees("moi", plein)
+    assert not (tmp_path / "archives").exists()
+    style.sauver_donnees("moi", {"lettres": {"a": [[], [[[4, 5, 6, 0.5]]]]}, "phrases": {}})
+    garde = json.loads((tmp_path / "moi.donnees.json").read_text("utf-8"))
+    assert garde["lettres"]["a"][0] == [] and garde["lettres"]["a"][1]   # la 2e fois reste à sa place
+    archives = list((tmp_path / "archives").glob("moi-*.json"))
+    assert len(archives) == 1 and "0-0" in json.loads(archives[0].read_text("utf-8"))["phrases"]

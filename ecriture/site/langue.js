@@ -56,7 +56,7 @@ const EN = {
   '# °': '#°',
   '# s': '# s',
   '# %': '#%',
-  'Ton écriture': 'Your handwriting', 'Phrases': 'Sentences', '← Précédente': '← Previous', 'Suivante →': 'Next →', 'Télécharger une copie': 'Download a copy',
+  'Ton écriture': 'Your handwriting', 'Récupéré depuis le disque :': 'Recovered from disk:', 'Phrases': 'Sentences', '← Précédente': '← Previous', 'Suivante →': 'Next →', 'Télécharger une copie': 'Download a copy',
   'Enregistré sur le disque à': 'Saved to disk at', 'Pas enregistré sur le disque : le serveur ne répond pas': 'Not saved to disk: the server does not answer',
   "10 phrases, chacune deux fois : la seconde série vient après la première, pour mesurer combien ton écriture varie d'elle-même. Écris à ton rythme, sans minuteur.":
     '10 sentences, each twice: the second round comes after the first, to measure how much your handwriting varies from itself. Write at your own pace, no timer.',

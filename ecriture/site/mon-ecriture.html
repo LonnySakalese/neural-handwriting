@@ -368,8 +368,26 @@ infos().then(d => {
   }).join('');
   $('familles').onchange = ev => { etat.familles[+ev.target.dataset.k] = ev.target.checked; etat.i = Math.min(etat.i, ordre().length); sauver(); afficher(); };
   afficher();
-  if (Object.keys(etat.lettres).length || Object.keys(etat.phrases.ecrits).length) auDisque();   // ce qui est déjà écrit part tout de suite sur le disque
+  // D'abord reprendre sur le disque ce qui manquerait ici (navigateur vidé, effacé par erreur…), puis enregistrer.
+  recuperer().then(n => {
+    if (n) { sauver(); afficher(); afficherPhrase(); $('disque').innerHTML = `<span>Récupéré depuis le disque :</span> ${n}`; }
+    if (Object.keys(etat.lettres).length || Object.keys(etat.phrases.ecrits).length) auDisque();
+  });
 });
+async function recuperer() {
+  try {
+    const r = await fetch('/mon-ecriture/donnees?nom=' + encodeURIComponent(etat.nom || 'moi'));
+    if (!r.ok) return 0;
+    const d = await r.json();
+    let n = 0;
+    for (const [c, essais] of Object.entries(d.lettres || {})) {
+      const l = etat.lettres[c] || (etat.lettres[c] = []);
+      essais.forEach((e, k) => { if (e?.length && !l[k]?.length) { l[k] = e; n++; } });
+    }
+    for (const [k, v] of Object.entries(d.phrases || {})) if (v.traits?.length && !etat.phrases.ecrits[k]?.traits?.length) { etat.phrases.ecrits[k] = v; n++; }
+    return n;
+  } catch { return 0; }
+}
 addEventListener('resize', dessiner);
 </script>
 </body>

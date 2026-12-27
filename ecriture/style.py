@@ -116,16 +116,35 @@ def sauver_donnees(nom, d):
     propre = {
         "guides": {k: float(v) for k, v in d.get("guides", {}).items()},
         "guides_phrases": {k: float(v) for k, v in d.get("guides_phrases", {}).items()},
-        "lettres": {str(c)[:2]: [_traits(e) for e in essais if e] for c, essais in d.get("lettres", {}).items()},
+        "lettres": {str(c)[:2]: [_traits(e) if e else [] for e in essais] for c, essais in d.get("lettres", {}).items()},   # les places comptent : 1re, 2e fois
         "phrases": {str(k)[:10]: {"texte": str(v["texte"])[:200], "traits": _traits(v["traits"])}
                     for k, v in d.get("phrases", {}).items() if v.get("traits")},
     }
     DOSSIER_STYLES.mkdir(parents=True, exist_ok=True)
     fichier = DOSSIER_STYLES / f"{nom}.donnees.json"
+    if fichier.exists() and _ecrits(json.loads(fichier.read_text("utf-8"))) - _ecrits(propre):
+        archiver(fichier, nom)   # quelque chose disparaît (effacé, ou perdu par le navigateur) : on garde l'ancien
     provisoire = fichier.with_suffix(".tmp")
     provisoire.write_text(json.dumps(propre), "utf-8")
     provisoire.replace(fichier)          # jamais un fichier à moitié écrit
     return fichier
+
+
+def _ecrits(d):
+    """Les essais non vides : {('lettre', 'a', 0), ('phrase', '3-1'), ...}."""
+    return ({("lettre", c, k) for c, essais in d.get("lettres", {}).items() for k, e in enumerate(essais) if e}
+            | {("phrase", k) for k, v in d.get("phrases", {}).items() if v.get("traits")})
+
+
+def archiver(fichier, nom, garder=30):
+    """Copie l'ancien fichier dans styles/archives/, en gardant les `garder` plus récents de ce nom."""
+    import shutil
+    import time
+    dossier = DOSSIER_STYLES / "archives"
+    dossier.mkdir(exist_ok=True)
+    shutil.copy2(fichier, dossier / f"{nom}-{time.strftime('%Y%m%d-%H%M%S')}.json")
+    for vieux in sorted(dossier.glob(f"{nom}-*.json"))[:-garder]:
+        vieux.unlink()
 
 
 def ecritures():
