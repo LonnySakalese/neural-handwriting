@@ -11,12 +11,13 @@ const ICONES = {
   '/morpion-entrainement': '<path d="M3 20h18"/><path d="M5 16l4-5 3 3 6-8"/><path d="M15 6h3v3"/>',
   '/morpion': '<path d="M4 4l6 6M10 4l-6 6"/><circle cx="17" cy="17" r="3.5"/><path d="M12 3v18M3 12h18" opacity=".45"/>',
   '/liaisons': '<path d="M3 15c2-6 4-6 5 0s3 6 5 0 3-6 5 0 2 4 3 2"/>',
+  '/mon-ecriture': '<path d="M15 4l5 5L9 20H4v-5z"/><path d="M13 6l5 5"/>',
   '/carnet': '<path d="M6 3h11a2 2 0 0 1 2 2v16H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v18M11 8h5M11 12h5"/>',
 };
 // Le menu, par sections. [adresse, nom dans le menu]
 const SECTIONS = [
   ['', [['/', 'Tableau de bord']]],
-  ['Écriture', [['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/liaisons', 'Lettres attachées'], ['/reseau', 'Dans le réseau']]],
+  ['Écriture', [['/ecrire', 'Écrire'], ['/notes', 'Notes neuronales'], ['/entrainement', 'Entraînement'], ['/liaisons', 'Lettres attachées'], ['/mon-ecriture', 'Ton écriture'], ['/reseau', 'Dans le réseau']]],
   ['Morpion', [['/morpion', 'Jouer'], ['/morpion-entrainement', 'Pensée dessinée']]],
   ['Labo', [['/carnet', "Carnet d'expériences"], ['/comment', 'Documentation']]],
 ];
@@ -53,6 +54,7 @@ const envoyer = d => fetch('/ecrire', { method: 'POST', headers: { 'Content-Type
 let _infos = null;
 const infos = () => _infos || (_infos = fetch('/infos').then(r => r.json()));
 const bilan = () => fetch('/bilan').then(r => r.ok ? r.json() : null).catch(() => null);
+const echapper = s => String(s ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
 const hasard = () => Math.floor(Math.random() * 1e9);
 
 /* ---------- Petits outils ---------- */

@@ -27,10 +27,11 @@ class Plume:
 
     def tracer(self, texte, style=None, soin=0.8, graine=None, controle=False, suivre=None):
         dessins, self.suivi = [None] * len(texte), []
-        for stylo, lettres in self.stylos:
+        for k, (stylo, lettres) in enumerate(self.stylos):
             places = [i for i, c in enumerate(texte) if c in lettres]
             suivi = places.index(suivre) if suivre in places else None
-            for i, dessin in zip(places, stylo.tracer("".join(texte[i] for i in places), style, soin, graine, controle, suivi)):
+            sien = style[k] if isinstance(style, list) else style   # une liste : un style par réseau (une écriture apprise)
+            for i, dessin in zip(places, stylo.tracer("".join(texte[i] for i in places), sien, soin, graine, controle, suivi)):
                 dessins[i] = dessin
             self.suivi += stylo.suivi
         return dessins

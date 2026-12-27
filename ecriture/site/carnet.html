@@ -79,7 +79,6 @@
 <script src="/langue.js"></script>
 <script src="/commun.js"></script>
 <script>
-const echapper = s => String(s ?? '').replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
 const STATUTS = { confirme: 'Confirmé', 'en place': 'En place', echec: 'Échec', diagnostic: 'Diagnostic', 'a faire': 'À faire' };
 const classe = s => s.replace(' ', '-');
 const tableau = t => t ? `<table class="donnees"><thead><tr>${t.colonnes.map((c, i) => `<th${i ? ' class="num"' : ''}>${echapper(c)}</th>`).join('')}</tr></thead>

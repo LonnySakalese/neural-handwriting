@@ -17,6 +17,25 @@ document.documentElement.lang = LANGUE;
 const EN = {
   // ---------- Menu et cadre
   'Tableau de bord': 'Dashboard', 'Écriture': 'Handwriting', 'Écrire': 'Write', 'Notes neuronales': 'Neural scores', 'Entraînement': 'Training',
+  'Ton écriture': 'Your handwriting', 'Phrases': 'Sentences', '← Précédente': '← Previous', 'Suivante →': 'Next →', 'Télécharger une copie': 'Download a copy',
+  'Enregistré sur le disque à': 'Saved to disk at', 'Pas enregistré sur le disque : le serveur ne répond pas': 'Not saved to disk: the server does not answer',
+  "10 phrases, chacune deux fois : la seconde série vient après la première, pour mesurer combien ton écriture varie d'elle-même. Écris à ton rythme, sans minuteur.":
+    '10 sentences, each twice: the second round comes after the first, to measure how much your handwriting varies from itself. Write at your own pace, no timer.',
+  'Comparer': 'Compare', 'Le réseau écrit la même phrase': 'The network writes the same sentence', 'Autre essai': 'Another try',
+  "Écris d'abord la phrase toi-même, sans regarder le réseau ; même lignes que plus haut.": 'Write the sentence yourself first, without looking at the network; same lines as above.',
+  'Ta main': 'Your hand', 'Le réseau, avec ton écriture': 'The network, with your handwriting', "Le réseau, avec l'écriture de base": 'The network, with the default handwriting',
+  'Le réseau, avec ton écriture (pas encore apprise)': 'The network, with your handwriting (not learned yet)', 'Le réseau écrit…': 'The network is writing…',
+  'Réseau seul, sans contrôleur, soin #.': 'Network alone, no controller, care #.', 'Phrase à écrire': 'Sentence to write', 'Ta phrase': 'Your sentence', 'Minuteur # s': '#-second timer', 'Part quand le stylo touche la case, puis passe tout seul à la lettre suivante': 'Starts when the pen touches the box, then moves on to the next letter by itself', 'Effacer': 'Clear', 'Écris': 'Write', '#re fois': '#st time', '#e fois': '#nd time', 'Tout est écrit.': 'All written.',
+  '← Précédent': '← Back', 'Suivant →': 'Next →', "Nom de l'écriture": 'Handwriting name', 'Apprendre mon écriture': 'Learn my handwriting',
+  "Chaque caractère deux fois, posé sur la ligne bleue ; les petites lettres montent jusqu'à la ligne pointillée. Un stylet ou le doigt marche mieux que la souris.":
+    'Each character twice, sitting on the blue line; small letters reach the dotted line. A stylus or a finger works better than a mouse.',
+  'Tes lettres restent sur cet ordinateur, jamais publiées.': 'Your letters stay on this computer and are never published.',
+  'Le réseau ne change pas : on apprend seulement ton empreinte de style, 24 nombres par réseau.':
+    'The network does not change: only your style fingerprint is learned, 24 numbers per network.',
+  'Apprentissage… préparation, # lettres en tout': 'Learning… preparing, # letters in all',
+  'Apprentissage… réseau # / # : # lettres, # lettres en tout': 'Learning… network # / #: # letters, # letters in all',
+  'Écriture apprise :': 'Handwriting learned:', "L'essayer dans Écrire →": 'Try it in Write →', "Case d'écriture": 'Writing box',
+  'Personne imitée (UJI)': 'Imitated person (UJI)',
   'Lettres attachées': 'Joined-up letters', 'Dans le réseau': 'Inside the network', 'Morpion': 'Gomoku', 'Jouer': 'Play', 'Pensée dessinée': 'Drawn reasoning',
   'Labo': 'Lab', "Carnet d'expériences": 'Experiment log', 'Documentation': 'Documentation', 'Pages': 'Pages',
   'écriture · morpion · recherche': 'handwriting · gomoku · research', 'Gérer le menu': 'Customise menu', 'Terminé': 'Done',

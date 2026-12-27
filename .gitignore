@@ -12,3 +12,6 @@ morpion/modeles/*.tmp
 
 # démo construite (python demo/construire.py)
 _site/
+
+# écritures personnelles (page « Ton écriture ») : elles restent sur cet ordinateur
+ecriture/modeles/styles/

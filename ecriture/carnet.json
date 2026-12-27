@@ -633,6 +633,57 @@
       "commande": "python -m ecriture.page"
     },
     {
+      "id": "E11",
+      "date": "2026-12-27",
+      "reseau": "Tous",
+      "statut": "confirme",
+      "titre": "Écrire avec une autre écriture : apprendre une empreinte de style",
+      "question": "Le réseau peut-il écrire avec l'écriture de quelqu'un d'autre, à partir de quelques lettres, sans être réentraîné ? Et reste-t-il lisible ?",
+      "methode": "Chaque réseau a appris une empreinte de 24 nombres par personne de UJI. Pour une nouvelle écriture, tous les poids restent figés ; on cherche seulement l'empreinte qui explique le mieux ses lettres (300 pas d'Adam sur ces 24 nombres, avec un léger rappel vers la moyenne des 60, réglé à 0,1 sur 5 personnes). Test sur 10 personnes de UJI : empreinte apprise sur leur essai 1, mesurée sur leur essai 2, jamais vu. Ressemblance : perte du geste sur l'essai 2 (plus bas = mieux expliqué). Lisibilité : chaque caractère tracé 10 fois avec l'empreinte apprise, réseau seul, soin 0,8, lu par les deux juges.",
+      "temoin": "La moyenne des 60 empreintes, l'empreinte de la personne imitée, et les vraies personnes lues par les mêmes juges (fiche E9).",
+      "resultats": {
+        "colonnes": [
+          "Réseau",
+          "Mieux que la moyenne",
+          "Lisible (empreinte apprise)",
+          "Lisible (personne imitée)",
+          "Vraies personnes"
+        ],
+        "lignes": [
+          [
+            "Minuscules",
+            "10 / 10",
+            "95,8 %",
+            "99,2 %",
+            "94,0 %"
+          ],
+          [
+            "Majuscules",
+            "9 / 10",
+            "87,7 %",
+            "96,9 %",
+            "88,8 %"
+          ],
+          [
+            "Chiffres",
+            "9 / 10",
+            "93,0 %",
+            "99,0 %",
+            "96,9 %"
+          ],
+          [
+            "Ponctuation",
+            "9 / 10",
+            "91,4 %",
+            "99,4 %",
+            "97,6 %"
+          ]
+        ]
+      },
+      "conclusion": "La ressemblance marche : dans 37 cas sur 40 (10 personnes × 4 réseaux), l'empreinte apprise explique mieux l'essai jamais vu que la moyenne des 60, et 39 fois sur 40 mieux que la personne imitée. Mais la lisibilité baisse : de 99 % avec la personne imitée à 88-96 % selon les réseaux. Pour les minuscules et les majuscules, c'est au niveau des vraies personnes ; pour les chiffres et la ponctuation, en dessous. Cause probable : tout le travail sur la lisibilité (fiches D1 à D4, auto-entraînement) visait une seule écriture, celle de la personne imitée ; les autres empreintes ont été bien moins travaillées. Le réseau peut se placer entre les styles qu'il connaît, pas en inventer un très différent. Limites : ces 10 personnes ont aidé à entraîner le réseau, une écriture vraiment nouvelle peut faire moins bien ; 10 tracés par caractère seulement ; les lettres écrites à la souris sur la page sont plus raides que de vraies lettres au stylo. Mis en place : la page Ton écriture (chaque caractère deux fois, empreinte apprise en 1 à 2 minutes, lettres gardées sur l'ordinateur).",
+      "commande": "python -m ecriture.style --verifier"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

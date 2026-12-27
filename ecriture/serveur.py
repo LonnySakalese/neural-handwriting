@@ -14,17 +14,18 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "2")
 from ecriture.bilan import BILANS_ESSAIS, NOM_ESSAI
 from ecriture.direct import FICHIER as FICHIER_DIRECT
 from ecriture.ecrire import SOIN_PAGE, Plume, ecrire
-from ecriture.groupes import DOSSIER, MAJUSCULES, PERSONNE
+from ecriture.groupes import DOSSIER, MAJUSCULES
 from ecriture.liaisons import JOURNAL, MOTS as MOTS_LIES
 from ecriture.reseau import Stylo
 from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
+from ecriture.style import NOM as NOM_ECRITURE, apprendre_ecriture, ecritures, enregistrer, exemples_depuis, sauver_donnees, style_de
 
 PORT = 8766
 SITE = Path(__file__).with_name("site")
 FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text/html"), "/notes": ("notes.html", "text/html"),
             "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
             "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"), "/morpion": ("morpion.html", "text/html"), "/morpion-entrainement": ("morpion-entrainement.html", "text/html"),
-            "/liaisons": ("liaisons.html", "text/html"),
+            "/liaisons": ("liaisons.html", "text/html"), "/mon-ecriture": ("mon-ecriture.html", "text/html"),
             "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript"),
             "/langue.js": ("langue.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
@@ -86,7 +87,10 @@ def lire_demande(d):
     if not (0 <= soin <= 1 and 5 <= largeur <= 200):
         raise ValueError("réglage")
     suivre = d.get("suivre")
-    return {"texte": str(d.get("texte", ""))[:600], "style": PERSONNE, "attache": d.get("attache") is True, "soin": soin, "largeur": largeur,
+    ecriture = d.get("ecriture")
+    if ecriture is not None and not NOM_ECRITURE.fullmatch(str(ecriture)):
+        raise ValueError("écriture")
+    return {"texte": str(d.get("texte", ""))[:600], "ecriture": ecriture, "attache": d.get("attache") is True, "soin": soin, "largeur": largeur,
             "graine": abs(int(d.get("graine", 0))), "suivre": None if suivre is None else abs(int(suivre)),
             "controle": d.get("controle", True) is not False}
 
@@ -94,6 +98,7 @@ def lire_demande(d):
 class Serveur(BaseHTTPRequestHandler):
     groupe, stylo, lettres, notes, parametres = 0, None, "", {"seul": {}, "controle": {}}, 0
     liaisons, lieur = 0, None
+    apprentissage = {"etat": "aucun"}  # l'écriture personnelle en cours d'apprentissage (page Ton écriture)
     verrou = threading.Lock()  # le réseau garde le suivi du dernier tracé : une demande à la fois
 
     def _repondre(self, code, corps, genre="application/json"):
@@ -142,6 +147,8 @@ class Serveur(BaseHTTPRequestHandler):
             anglais = Path(__file__).with_name("carnet.en.json")
             en = parse_qs(morceaux.query).get("langue") == ["en"] and anglais.exists()
             return self._repondre(200, (anglais if en else Path(__file__).with_name("carnet.json")).read_bytes())
+        if chemin == "/mon-ecriture/etat":
+            return self._repondre(200, self.apprentissage)
         if chemin == "/direct":
             return self._repondre(200, FICHIER_DIRECT.read_bytes() if FICHIER_DIRECT.exists() else b'{"etat":"aucun"}')
         if chemin.startswith("/liaisons/poids/"):  # les poids du réseau des liaisons, tour par tour (page Liaisons)
@@ -163,12 +170,16 @@ class Serveur(BaseHTTPRequestHandler):
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
             return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees, "liaisons": self.liaisons,
                                         "mots": MOTS_LIES[self.liaisons] if self.liaisons else (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
-                                        "notes": self.notes | {"humains": notes_humaines()}, "page": page_entiere(), "parametres": self.parametres})
+                                        "notes": self.notes | {"humains": notes_humaines()}, "page": page_entiere(), "ecritures": ecritures(), "parametres": self.parametres})
         self._repondre(404, {"erreur": "introuvable"})
 
     def do_POST(self):
         if not self._autorise() or self.headers.get("Content-Type") != "application/json":
             return self._repondre(403, {"erreur": "interdit"})
+        if self.path == "/mon-ecriture":
+            return self._mon_ecriture()
+        if self.path == "/mon-ecriture/sauver":
+            return self._sauver_ecriture()
         if self.path != "/ecrire":
             return self._repondre(404, {"erreur": "introuvable"})
         try:
@@ -180,8 +191,53 @@ class Serveur(BaseHTTPRequestHandler):
             return self._repondre(400, {"erreur": "demande illisible"})
         with self.verrou:
             lieur = self.lieur if reglages.pop("attache") else None
-            page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, **reglages)
+            style = style_de(self.stylo, reglages.pop("ecriture"))
+            page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, style=style, **reglages)
         self._repondre(200, page)
+
+    def _sauver_ecriture(self):
+        """Garde tout ce qui a été écrit sur la page (lettres, phrases, temps, pression) sur le disque, sans rien apprendre."""
+        try:
+            taille = int(self.headers.get("Content-Length", 0))
+            if not 0 <= taille <= 20_000_000:
+                raise ValueError
+            d = json.loads(self.rfile.read(taille))
+            nom = str(d["nom"])
+            if not NOM_ECRITURE.fullmatch(nom):
+                raise ValueError
+            sauver_donnees(nom, d)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            return self._repondre(400, {"erreur": "demande illisible"})
+        self._repondre(200, {"ok": True})
+
+    def _mon_ecriture(self):
+        """Reçoit les lettres écrites sur la page Ton écriture, puis apprend leur empreinte, à part (quelques minutes)."""
+        if self.apprentissage.get("etat") == "en cours":
+            return self._repondre(409, {"erreur": "un apprentissage est déjà en cours"})
+        try:
+            taille = int(self.headers.get("Content-Length", 0))
+            if not 0 <= taille <= 5_000_000:
+                raise ValueError
+            d = json.loads(self.rfile.read(taille))
+            nom, guides = str(d["nom"]), {k: float(d["guides"][k]) for k in ("ligne", "x")}
+            lettres = {str(c): [[[[float(x), float(y)] for x, y, *_ in t] for t in essai] for essai in essais]   # x, y ; le temps et la pression restent dans .donnees.json
+                       for c, essais in d["lettres"].items() if c in self.lettres}
+            if not NOM_ECRITURE.fullmatch(nom) or not lettres or guides["ligne"] <= guides["x"]:
+                raise ValueError
+            exemples = exemples_depuis(lettres, guides)
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            return self._repondre(400, {"erreur": "demande illisible"})
+        etat = Serveur.apprentissage = {"etat": "en cours", "nom": nom, "etape": "préparation", "lettres": len(exemples)}
+
+        def travail():
+            try:
+                empreintes = apprendre_ecriture(self.stylo, exemples, suivi=lambda t: etat.update(etape=t))
+                enregistrer(nom, lettres, guides, empreintes)
+                etat.update(etat="fini", etape="", reseaux=sum(e is not None for e in empreintes))
+            except Exception as e:  # noqa: BLE001 — la page doit savoir que ça a raté
+                etat.update(etat="erreur", etape=str(e))
+        threading.Thread(target=travail, daemon=True).start()
+        self._repondre(200, etat)
 
     def log_message(self, *_):
         pass

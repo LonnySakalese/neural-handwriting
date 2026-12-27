@@ -63,6 +63,14 @@ que les juges lisent aussi mieux : 99,1 % contre 98,3 % à 0,8, le réglage des 
 
 ![Le réseau écrit une phrase](docs/images/ecrire.png)
 
+**Ta propre écriture.** Sur la page *Ton écriture*, tu écris chaque caractère deux fois ; le réseau écrit ensuite dans un
+style proche du tien, en 1 à 2 minutes. Le réseau lui-même ne change pas : on apprend seulement une empreinte de style de
+24 nombres par réseau (`ecriture/style.py`), et tes lettres restent sur ton ordinateur. Testée sur 10 personnes de UJI
+(apprise sur leur premier essai, vérifiée sur le second, jamais vu), l'empreinte explique mieux leur écriture que le style
+moyen dans 37 cas sur 40. Limite honnête : elle reste lisible au niveau des vraies personnes pour les lettres (95,8 % en
+minuscules, 87,7 % en majuscules), mais en dessous pour les chiffres et la ponctuation (93,0 % et 91,4 %, contre 99 % pour
+le style imité), et elle ne peut que mélanger les 60 styles connus, pas en inventer un très différent (fiche E11).
+
 Ce qui a le plus servi : apprendre par petits groupes de lettres, une machine à états qui dit au réseau où il en est dans la lettre,
 deux juges indépendants (forme et geste), et viser le trait précédent quand le stylo se repose. Le détail est dans
 [ecriture/README.md](ecriture/README.md) et le journal de bord dans [docs/journal-ecriture.md](docs/journal-ecriture.md).

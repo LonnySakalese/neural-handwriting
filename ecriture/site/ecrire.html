@@ -31,6 +31,7 @@
       <h3 class="aide" style="text-transform:uppercase;letter-spacing:.08em">Réglages</h3>
       <label class="inter"><input id="controle" type="checkbox" checked><span>Contrôleur<small id="aide-controle"></small></span></label>
       <label class="inter" id="choix-attache" hidden><input id="attache" type="checkbox"><span>Attacher les lettres<small>Le réseau des liaisons relie les lettres d'un même mot</small></span></label>
+      <label class="reglage" id="choix-ecriture" hidden>Écriture <select id="ecriture"><option value="">Personne imitée (UJI)</option></select></label>
       <label class="reglage">Soin <output id="vsoin"></output><input id="soin" type="range" min="0" max="100" value="90"></label>
       <div>
         <h3 class="aide" style="text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px">Idées</h3>
@@ -70,7 +71,7 @@ async function ecrire(anime = true) {
   const n = ++demande;
   if (!$('texte').value.trim()) { $('message').textContent = 'Tape un texte à écrire.'; return; }
   try {
-    const r = await envoyer({ texte: $('texte').value, soin: $('soin').value / 100, controle: $('controle').checked, attache: $('attache').checked, largeur: feuille.largeur, graine: hasard() });
+    const r = await envoyer({ texte: $('texte').value, soin: $('soin').value / 100, controle: $('controle').checked, attache: $('attache').checked, ecriture: $('ecriture').value || null, largeur: feuille.largeur, graine: hasard() });
     const d = await r.json();
     if (n !== demande) return; // une demande plus récente est partie
     if (!r.ok) throw new Error(d.erreur);
@@ -82,7 +83,7 @@ const bientot = () => { libelles(); clearTimeout(minuterie); minuterie = setTime
 $('f').onsubmit = e => { e.preventDefault(); ecrire(); };
 $('texte').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ecrire(); } };
 $('texte').oninput = libelles;
-$('soin').oninput = bientot; $('controle').onchange = bientot; $('attache').onchange = bientot;
+$('soin').oninput = bientot; $('controle').onchange = bientot; $('attache').onchange = bientot; $('ecriture').onchange = bientot;
 $('fin').onclick = () => feuille.toutAfficher();
 $('svg').onclick = () => feuille.svg();
 let largeur = innerWidth;
@@ -123,8 +124,15 @@ const cle = () => infosTest.liaisons ? 'liaisons' + infosTest.liaisons : infosTe
 const params = new URLSearchParams(location.search);
 if (params.get('controle') === '0') $('controle').checked = false;
 $('texte').value = params.get('texte') || (LANGUE === 'en' ? 'Hello, I am a neural network.' : 'Bonjour, je suis un réseau de neurones.');
-libelles(); feuille.preparer(); feuille.dessiner(); ecrire();
+libelles(); feuille.preparer(); feuille.dessiner();
 infos().then(d => {
+  const miennes = d.ecritures || [];
+  if (miennes.length) {
+    $('choix-ecriture').hidden = false;
+    $('ecriture').insertAdjacentHTML('beforeend', miennes.map(n => `<option>${echapper(n)}</option>`).join(''));
+    if (miennes.includes(params.get('ecriture'))) $('ecriture').value = params.get('ecriture');
+  }
+  ecrire();
   if (d.liaisons) { $('choix-attache').hidden = false; $('attache').checked = true; ecrire(); }
   if (!d.mots.length) return;
   infosTest = d; $('test').hidden = false;

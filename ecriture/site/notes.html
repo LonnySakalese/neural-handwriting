@@ -59,7 +59,6 @@
 let notes = null, rapport = null, choisi = null, filtre = -1;
 let valides = null, bilanValide = null, essai = null, source = 'essai';  // essai : bilan d'un réseau en cours d'essai
 let humains = {};  // la note de vraies personnes avec les mêmes juges (python -m ecriture.humains)
-const echapper = c => c.replace(/[&<>"]/g, x => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
 
 function aCorriger() {
   // Les caractères que le réseau seul n'écrit pas encore à 95 %, du plus faible au plus fort, avec leur cause principale.

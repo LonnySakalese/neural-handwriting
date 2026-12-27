@@ -253,6 +253,21 @@
       "commande": "python -m ecriture.page"
     },
     {
+      "id": "E11", "date": "2026-12-27", "reseau": "All", "statut": "confirme",
+      "titre": "Writing in another hand: learning a style fingerprint",
+      "question": "Can the network write in someone else's handwriting from a few letters, without being retrained? And does it stay legible?",
+      "methode": "Each network learned a fingerprint of 24 numbers per UJI writer. For a new handwriting, all weights stay frozen; only the fingerprint that best explains its letters is searched (300 Adam steps on these 24 numbers, with a slight pull towards the mean of the 60, set to 0.1 on 5 people). Test on 10 UJI writers: fingerprint learned on their trial 1, measured on their trial 2, never seen. Resemblance: gesture loss on trial 2 (lower = better explained). Legibility: each character drawn 10 times with the learned fingerprint, network alone, care 0.8, read by both judges.",
+      "temoin": "The mean of the 60 fingerprints, the imitated person's fingerprint, and real people read by the same judges (sheet E9).",
+      "resultats": {"colonnes": ["Network", "Better than the mean", "Legible (learned fingerprint)", "Legible (imitated person)", "Real people"], "lignes": [
+        ["Lowercase", "10 / 10", "95.8%", "99.2%", "94.0%"],
+        ["Uppercase", "9 / 10", "87.7%", "96.9%", "88.8%"],
+        ["Digits", "9 / 10", "93.0%", "99.0%", "96.9%"],
+        ["Punctuation", "9 / 10", "91.4%", "99.4%", "97.6%"]
+      ]},
+      "conclusion": "Resemblance works: in 37 cases out of 40 (10 people × 4 networks), the learned fingerprint explains the unseen trial better than the mean of the 60, and 39 times out of 40 better than the imitated person. But legibility drops: from 99% with the imitated person to 88-96% depending on the network. For lowercase and uppercase this is at the level of real people; for digits and punctuation, below. Likely cause: all the legibility work (sheets D1 to D4, self-training) aimed at a single hand, the imitated person's; the other fingerprints got much less work. The network can place itself between the styles it knows, not invent a very different one. Limits: these 10 people helped train the network, so a truly new handwriting may do worse; only 10 samples per character; letters written with a mouse on the page are stiffer than real pen letters. Put in place: the Your handwriting page (each character twice, fingerprint learned in 1 to 2 minutes, letters kept on the computer).",
+      "commande": "python -m ecriture.style --verifier"
+    },
+    {
       "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
       "titre": "Stage 1: the baseline that plays without drawing",
       "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",

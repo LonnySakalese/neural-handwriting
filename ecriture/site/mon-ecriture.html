@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ton écriture · neural-handwriting</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+  .zone-ecrire { position: relative; background: #fffdf8; border: 1px solid var(--ligne); border-radius: var(--rayon); width: 100%; max-width: 620px; }
+  .zone-ecrire canvas { display: block; width: 100%; height: 320px; touch-action: none; cursor: crosshair; }
+  .consigne { display: flex; align-items: baseline; gap: 14px; margin: 0 0 12px; }
+  .consigne b { font: 600 46px/1 var(--titres); min-width: 1ch; }
+  .consigne .chrono { margin-left: auto; font: 600 22px/1 var(--mono); color: var(--encre); font-variant-numeric: tabular-nums; }
+  .consigne .chrono.fin { color: #b3261e; }
+  .barre-avance { height: 6px; background: var(--ligne); border-radius: 3px; overflow: hidden; margin: 12px 0; max-width: 620px; }
+  .barre-avance i { display: block; height: 100%; background: var(--encre); width: 0; transition: width .2s; }
+  .familles { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 14px; }
+  .mon-ecriture { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .mon-ecriture { grid-template-columns: 1fr; } }
+  .comparer { margin-top: 18px; }
+  .comparer .rangee { margin: 12px 0 0; }
+  .comparer .rangee > span { display: block; font: 600 12px var(--corps); text-transform: uppercase; letter-spacing: .06em; color: var(--gris, #777); margin: 0 0 4px; }
+  .comparer canvas { display: block; width: 100%; height: 170px; background: #fffdf8; border: 1px solid var(--ligne); border-radius: var(--rayon); }
+  #main-phrase { touch-action: none; cursor: crosshair; }
+  .comparer .ligne-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .comparer input[type=text] { flex: 1 1 260px; font: 15px var(--corps); padding: 7px 10px; border: 1px solid var(--ligne-forte); border-radius: 8px; }
+</style>
+</head>
+<body>
+<main class="large">
+  <div class="tete-page"><h1>Ton écriture</h1></div>
+
+  <div class="mon-ecriture">
+    <section class="carte panneau">
+      <div class="consigne"><span class="aide">Écris</span><b id="car">…</b><span class="aide" id="fois"></span><span class="chrono" id="chrono"></span></div>
+      <div class="zone-ecrire"><canvas id="case" aria-label="Case d'écriture"></canvas></div>
+      <div class="barre-avance"><i id="avance"></i></div>
+      <div class="boutons">
+        <button type="button" class="bouton" id="avant">← Précédent</button>
+        <button type="button" class="bouton" id="effacer">Effacer</button>
+        <button type="button" class="bouton plein" id="suivant">Suivant →</button>
+        <span class="aide" id="compte"></span>
+      </div>
+    </section>
+
+    <aside class="carte panneau">
+      <label class="reglage">Nom de l'écriture <input id="nom" maxlength="30" value="moi" style="width:100%"></label>
+      <div class="familles" id="familles"></div>
+      <label class="inter" style="margin:0 0 12px"><input id="minuteur" type="checkbox"><span>Minuteur 4 s<small>Part quand le stylo touche la case, puis passe tout seul à la lettre suivante</small></span></label>
+      <p class="aide" style="margin:0 0 12px">Chaque caractère deux fois, posé sur la ligne bleue ; les petites lettres montent jusqu'à la ligne pointillée. Un stylet ou le doigt marche mieux que la souris.</p>
+      <button type="button" class="bouton plein" id="apprendre" disabled>Apprendre mon écriture</button>
+      <p class="aide" id="etat" role="status" style="margin:10px 0 0"></p>
+      <p class="aide" style="margin:12px 0 0"><span>Tes lettres restent sur cet ordinateur, jamais publiées.</span> <code>ecriture/modeles/styles/</code></p>
+      <p class="aide" id="disque" role="status" style="margin:8px 0 0"></p>
+      <button type="button" class="bouton petit" id="copie" style="margin-top:6px">Télécharger une copie</button>
+      <p class="aide" style="margin:8px 0 0">Le réseau ne change pas : on apprend seulement ton empreinte de style, 24 nombres par réseau.</p>
+    </aside>
+  </div>
+
+  <section class="carte panneau comparer">
+    <h2 style="margin:0 0 6px">Phrases</h2>
+    <p class="aide" style="margin:0 0 10px">10 phrases, chacune deux fois : la seconde série vient après la première, pour mesurer combien ton écriture varie d'elle-même. Écris à ton rythme, sans minuteur.</p>
+    <div class="consigne"><span class="aide" id="num-phrase"></span><b id="texte-phrase" style="font-size:24px"></b></div>
+    <div class="ligne-outils">
+      <button type="button" class="bouton" id="phrase-avant">← Précédente</button>
+      <button type="button" class="bouton" id="effacer-phrase">Effacer</button>
+      <button type="button" class="bouton plein" id="phrase-suivante">Suivante →</button>
+      <span style="flex:1"></span>
+      <button type="button" class="bouton" id="lancer-reseau">Le réseau écrit la même phrase</button>
+      <button type="button" class="bouton" id="autre-essai" disabled>Autre essai</button>
+    </div>
+    <div class="barre-avance" style="max-width:none"><i id="avance-phrases"></i></div>
+    <div class="rangee"><span>Ta main</span><canvas id="main-phrase" aria-label="Ta phrase"></canvas></div>
+    <p class="aide" id="etat-phrase" style="margin:8px 0 0"></p>
+    <div class="rangee"><span id="titre-tienne">Le réseau, avec ton écriture</span><canvas id="reseau-tien"></canvas></div>
+    <div class="rangee"><span>Le réseau, avec l'écriture de base</span><canvas id="reseau-base"></canvas></div>
+  </section>
+</main>
+<script src="/langue.js"></script>
+<script src="/commun.js"></script>
+<script>
+const GUIDES = { ligne: 200, x: 140 };          // en pixels de la case (320 de haut) : ligne d'écriture, haut des petites lettres
+const SORTES = [['Minuscules', /^[a-z]$/, true], ['Majuscules', /^[A-Z]$/, false], ['Chiffres', /^[0-9]$/, true], ['Ponctuation', /^[^A-Za-zÀ-ÿ0-9%]$/, false]];
+const CLE = 'mon-ecriture';
+let alphabet = '', etat = JSON.parse(localStorage.getItem(CLE) || 'null') || { nom: 'moi', familles: SORTES.map(f => f[2]), lettres: {}, i: 0 };
+if (etat.minuteur === undefined) etat.minuteur = true;
+let trait = null;
+
+/* Le minuteur : 4 s pour écrire la lettre, comptées dès que le stylo touche la case ; puis lettre suivante. */
+const DUREE = 4000;
+let depart = 0, horloge = 0;
+function arreter() { cancelAnimationFrame(horloge); depart = 0; $('chrono').textContent = ''; $('chrono').classList.remove('fin'); }
+function compter() {
+  const reste = DUREE - (performance.now() - depart);
+  if (reste <= 0) {
+    arreter();
+    trait = null;                       // un trait en cours s'arrête là
+    if (essai().length) { etat.i++; sauver(); afficher(); auDisque(); }
+    return;
+  }
+  $('chrono').textContent = (reste / 1000).toFixed(1).replace('.', LANGUE === 'en' ? '.' : ',') + ' s';
+  $('chrono').classList.toggle('fin', reste < 1000);
+  horloge = requestAnimationFrame(compter);
+}
+
+const sauver = () => localStorage.setItem(CLE, JSON.stringify(etat));
+const ordre = () => {
+  const cars = SORTES.flatMap(([, motif], k) => etat.familles[k] ? [...alphabet].filter(c => motif.test(c)).sort() : []);
+  return [0, 1].flatMap(fois => cars.map(c => [c, fois]));   // tout une fois, puis tout une seconde fois
+};
+const actuel = () => ordre()[etat.i] || null;
+const essai = () => { const a = actuel(); return a ? ((etat.lettres[a[0]] || [])[a[1]] || []) : []; };
+const ecrites = () => Object.values(etat.lettres).reduce((n, l) => n + l.filter(e => e && e.length).length, 0);
+
+/* La case : lignes guides, puis l'encre de l'essai en cours. */
+function dessiner() {
+  const c = $('case'), d = devicePixelRatio || 1, l = c.clientWidth, h = c.clientHeight, ctx = c.getContext('2d');
+  if (c.width !== l * d) { c.width = l * d; c.height = h * d; }
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, l, h);
+  ctx.strokeStyle = '#9fb7e0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, GUIDES.ligne); ctx.lineTo(l, GUIDES.ligne); ctx.stroke();
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = '#c9d6ee'; ctx.beginPath(); ctx.moveTo(0, GUIDES.x); ctx.lineTo(l, GUIDES.x); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#1b2f6b'; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = 'round';
+  for (const t of essai()) { ctx.beginPath(); ctx.moveTo(...t[0]); t.forEach(p => ctx.lineTo(...p)); if (t.length === 1) ctx.lineTo(t[0][0] + .5, t[0][1]); ctx.stroke(); }
+}
+function afficher() {
+  const o = ordre(), a = actuel();
+  $('car').textContent = a ? a[0] : '✓';
+  $('fois').textContent = a ? (a[1] ? '2e fois' : '1re fois') : 'Tout est écrit.';
+  $('avance').style.width = (o.length ? Math.min(etat.i, o.length) / o.length * 100 : 0) + '%';
+  $('compte').textContent = `${Math.min(etat.i, o.length)} / ${o.length}`;
+  $('avant').disabled = etat.i === 0; $('suivant').disabled = !a;
+  $('apprendre').disabled = ecrites() < 8 || $('apprendre').dataset.occupe === '1';
+  dessiner();
+}
+
+/* Le stylo : chaque trait est une suite de points [x, y, temps, pression], en pixels de la case.
+   Le temps compte en millisecondes depuis le premier point de l'essai : ta vitesse, que la tablette donne aujourd'hui. */
+const releve = (canvas, ev, t0) => {
+  const r = canvas.getBoundingClientRect();
+  return [Math.round((ev.clientX - r.left) * 10) / 10, Math.round((ev.clientY - r.top) * 10) / 10, Math.round(ev.timeStamp - t0), Math.round((ev.pressure ?? .5) * 1000) / 1000];
+};
+const finDe = traits => { const t = traits.at(-1)?.at(-1); return t && t.length > 2 ? t[2] : 0; };
+let t0Lettre = 0;
+const point = ev => releve($('case'), ev, t0Lettre);
+$('case').addEventListener('pointerdown', ev => {
+  const a = actuel(); if (!a) return;
+  ev.preventDefault(); try { $('case').setPointerCapture(ev.pointerId); } catch { }
+  const l = etat.lettres[a[0]] || (etat.lettres[a[0]] = []);
+  t0Lettre = ev.timeStamp - (essai().length ? finDe(essai()) + 300 : 0);
+  (l[a[1]] || (l[a[1]] = [])).push(trait = [point(ev)]); dessiner();
+  if (etat.minuteur && !depart) { depart = performance.now(); compter(); }
+});
+$('case').addEventListener('pointermove', ev => {
+  if (!trait) return;
+  const serie = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+  for (const e of (serie.length ? serie : [ev])) trait.push(point(e));
+  dessiner();
+});
+const lever = () => { if (trait) { trait = null; sauver(); auDisque(); } };
+$('case').addEventListener('pointerup', lever); $('case').addEventListener('pointercancel', lever);
+
+$('suivant').onclick = () => { if (!essai().length) return; arreter(); etat.i++; sauver(); afficher(); };
+$('avant').onclick = () => { arreter(); etat.i = Math.max(0, etat.i - 1); sauver(); afficher(); };
+$('minuteur').checked = etat.minuteur;
+$('minuteur').onchange = () => { etat.minuteur = $('minuteur').checked; if (!etat.minuteur) arreter(); sauver(); };
+$('effacer').onclick = () => { arreter(); const a = actuel(); if (a && etat.lettres[a[0]]) etat.lettres[a[0]][a[1]] = []; sauver(); afficher(); auDisque(); };
+addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT') return;
+  if (ev.key === 'Enter' || ev.key === 'ArrowRight') $('suivant').click();
+  if (ev.key === 'ArrowLeft') $('avant').click();
+  if (ev.key === 'Backspace' || ev.key === 'Delete') $('effacer').click();
+});
+$('nom').value = etat.nom;
+$('nom').oninput = () => { etat.nom = $('nom').value.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 30); sauver(); };
+
+/* Apprendre : le serveur cherche l'empreinte, à part ; la page suit où il en est. */
+$('apprendre').onclick = async () => {
+  const nom = etat.nom || 'moi', lettres = {};
+  for (const [c, l] of Object.entries(etat.lettres)) { const e = l.filter(x => x && x.length); if (e.length) lettres[c] = e; }
+  $('apprendre').dataset.occupe = '1'; afficher();
+  const r = await fetch('/mon-ecriture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom, guides: GUIDES, lettres }) });
+  if (!r.ok) { $('etat').textContent = 'Refusé : ' + ((await r.json().catch(() => ({}))).erreur || r.status); $('apprendre').dataset.occupe = ''; return afficher(); }
+  const suivre = async () => {
+    const e = await fetch('/mon-ecriture/etat').then(x => x.json());
+    if (e.etat === 'en cours') { $('etat').textContent = `Apprentissage… ${e.etape}, ${e.lettres} lettres en tout`; return setTimeout(suivre, 1500); }
+    $('apprendre').dataset.occupe = ''; afficher();
+    if (e.etat === 'fini' && !connues.includes(nom)) connues.push(nom);
+    if (e.etat === 'erreur') { $('etat').textContent = 'Erreur : ' + e.etape; return; }
+    $('etat').innerHTML = `<span>Écriture apprise :</span> <b>${echapper(nom)}</b><br><a href="/ecrire?ecriture=${encodeURIComponent(nom)}">L'essayer dans Écrire →</a>`;
+  };
+  suivre();
+};
+
+/* ---------- Comparer : la même phrase, par toi puis par le réseau, à la même échelle ---------- */
+const PH = { ligne: 110, x: 78, marge: 16 };          // pixels : ligne d'écriture, haut des petites lettres, marge à gauche
+const UNITE = PH.ligne - PH.x;                         // une hauteur de x, en pixels
+const PHRASES = ['bonjour tout le monde', 'le chat dort au soleil', 'portez ce vieux whisky au juge blond qui fume',
+  "il fait beau aujourd'hui", 'rendez-vous à 14h30 devant la gare', 'le vif renard brun saute par-dessus le chien',
+  'quel temps fait-il demain ?', 'neural handwriting', 'Hello world! My name is Lonny', 'zéro un deux trois 0123456789'];
+etat.phrases = etat.phrases || { i: 0, ecrits: {} };
+if (etat.phrase) {                                   // l'ancienne phrase unique devient le premier essai de la première phrase
+  if (etat.phrase.traits.length && !etat.phrases.ecrits['0-0']) etat.phrases.ecrits['0-0'] = { texte: etat.phrase.texte, traits: etat.phrase.traits };
+  delete etat.phrase;
+}
+const ordrePhrases = [0, 1].flatMap(fois => PHRASES.map((_, k) => [k, fois]));
+const clePhrase = () => ordrePhrases[etat.phrases.i].join('-');
+const textePhrase = () => PHRASES[ordrePhrases[etat.phrases.i][0]];
+const ecritPhrase = () => etat.phrases.ecrits[clePhrase()] || (etat.phrases.ecrits[clePhrase()] = { texte: textePhrase(), traits: [] });
+let traitPhrase = null, graine = hasard(), connues = [], t0Phrase = 0;
+
+/* Sauvegarde sur le disque (ecriture/modeles/styles/<nom>.donnees.json), un peu après chaque trait. */
+let minuterieDisque = 0;
+function auDisque() {
+  clearTimeout(minuterieDisque);
+  minuterieDisque = setTimeout(async () => {
+    try {
+      const r = await fetch('/mon-ecriture/sauver', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nom: etat.nom || 'moi', guides: GUIDES, guides_phrases: PH, lettres: etat.lettres, phrases: etat.phrases.ecrits }) });
+      $('disque').innerHTML = r.ok ? '<span>Enregistré sur le disque à</span> ' + new Date().toLocaleTimeString(LANGUE === 'en' ? 'en-GB' : 'fr-FR') : 'Pas enregistré sur le disque : ' + r.status;
+    } catch { $('disque').textContent = 'Pas enregistré sur le disque : le serveur ne répond pas'; }
+  }, 1500);
+}
+$('copie').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...etat, guides: GUIDES, guides_phrases: PH })], { type: 'application/json' }));
+  a.download = `ecriture-${etat.nom || 'moi'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+function toile(id) {
+  const c = $(id), d = devicePixelRatio || 1, l = c.clientWidth, h = c.clientHeight, ctx = c.getContext('2d');
+  if (c.width !== l * d || c.height !== h * d) { c.width = l * d; c.height = h * d; }
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, l, h);
+  ctx.strokeStyle = '#9fb7e0'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, PH.ligne); ctx.lineTo(l, PH.ligne); ctx.stroke();
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = '#c9d6ee'; ctx.beginPath(); ctx.moveTo(0, PH.x); ctx.lineTo(l, PH.x); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = '#1b2f6b'; ctx.lineCap = ctx.lineJoin = 'round';
+  return { ctx, l };
+}
+function traitsEnPixels(ctx, traits) {
+  ctx.lineWidth = 3;
+  for (const t of traits) { ctx.beginPath(); ctx.moveTo(...t[0]); t.forEach(p => ctx.lineTo(...p)); if (t.length === 1) ctx.lineTo(t[0][0] + .5, t[0][1]); ctx.stroke(); }
+}
+function dessinerMain() { traitsEnPixels(toile('main-phrase').ctx, ecritPhrase().traits); }
+function afficherPhrase() {
+  const [k, fois] = ordrePhrases[etat.phrases.i], faites = Object.values(etat.phrases.ecrits).filter(e => e.traits.length).length;
+  $('num-phrase').innerHTML = `<span>${k + 1} / ${PHRASES.length}</span> · <span>${fois ? '2e fois' : '1re fois'}</span>`;
+  $('texte-phrase').textContent = textePhrase();
+  $('avance-phrases').style.width = faites / ordrePhrases.length * 100 + '%';
+  $('phrase-avant').disabled = etat.phrases.i === 0; $('phrase-suivante').disabled = etat.phrases.i === ordrePhrases.length - 1;
+  $('etat-phrase').textContent = `${faites} / ${ordrePhrases.length}`;
+  dessinerMain(); toile('reseau-tien'); toile('reseau-base'); $('autre-essai').disabled = true;
+}
+/* Le réseau écrit en hauteurs de x, ligne d'écriture à y = 0 : on le pose à la même échelle que ta main. */
+const largeur = page => { const x = page.traits.flat().map(p => p[0]); return Math.max(...x) - Math.min(...x); };
+function dessinerReseau(id, page, e) {
+  const { ctx } = toile(id);
+  if (!page) return;
+  const pts = page.traits.flat();
+  ctx.save(); ctx.translate(PH.marge - Math.min(...pts.map(p => p[0])) * e, PH.ligne); ctx.scale(e, e);
+  ctx.lineWidth = 3 / e;
+  for (const t of page.traits) { ctx.beginPath(); ctx.moveTo(...t[0]); t.forEach(p => ctx.lineTo(...p)); if (t.length === 1) ctx.lineTo(t[0][0] + .01, t[0][1]); ctx.stroke(); }
+  ctx.restore();
+  if (e < UNITE) { ctx.fillStyle = '#8a8478'; ctx.font = '12px sans-serif'; ctx.fillText(LANGUE === 'en' ? 'scaled down to fit' : 'réduit pour tenir', 8, 18); }
+}
+async function reseauEcrit() {
+  const texte = textePhrase(), nom = etat.nom;
+  if (!texte) return;
+  const avecTienne = connues.includes(nom);
+  $('titre-tienne').textContent = avecTienne ? 'Le réseau, avec ton écriture' : 'Le réseau, avec ton écriture (pas encore apprise)';
+  $('etat-phrase').textContent = 'Le réseau écrit…';
+  const demande = ecriture => envoyer({ texte, ecriture, soin: .9, controle: false, attache: false, largeur: 200, graine }).then(r => r.json());
+  const [tienne, base] = await Promise.all([avecTienne ? demande(nom) : null, demande(null)]);
+  // une seule échelle pour les deux : celle de ta main, sauf si la phrase ne tient pas
+  const e = Math.min(UNITE, ($('reseau-base').clientWidth - 2 * PH.marge) / Math.max(...[tienne, base].filter(Boolean).map(largeur), 1e-6));
+  dessinerReseau('reseau-tien', tienne, e); dessinerReseau('reseau-base', base, e);
+  const ignores = [...new Set([...(tienne?.ignores || []), ...(base.ignores || [])])];
+  $('etat-phrase').textContent = 'Réseau seul, sans contrôleur, soin 0,9. ' + (ignores.length ? 'Pas encore appris : ' + ignores.join(' ') : '');
+  $('autre-essai').disabled = false;
+}
+$('effacer-phrase').onclick = () => { ecritPhrase().traits = []; sauver(); afficherPhrase(); auDisque(); };
+$('phrase-avant').onclick = () => { etat.phrases.i = Math.max(0, etat.phrases.i - 1); sauver(); afficherPhrase(); };
+$('phrase-suivante').onclick = () => { etat.phrases.i = Math.min(ordrePhrases.length - 1, etat.phrases.i + 1); sauver(); afficherPhrase(); };
+$('lancer-reseau').onclick = reseauEcrit;
+$('autre-essai').onclick = () => { graine = hasard(); reseauEcrit(); };
+const pointPhrase = ev => releve($('main-phrase'), ev, t0Phrase);
+$('main-phrase').addEventListener('pointerdown', ev => {
+  ev.preventDefault(); try { $('main-phrase').setPointerCapture(ev.pointerId); } catch { }
+  const e = ecritPhrase(); t0Phrase = ev.timeStamp - (e.traits.length ? finDe(e.traits) + 300 : 0);
+  e.traits.push(traitPhrase = [pointPhrase(ev)]); dessinerMain();
+});
+$('main-phrase').addEventListener('pointermove', ev => {
+  if (!traitPhrase) return;
+  const serie = ev.getCoalescedEvents ? ev.getCoalescedEvents() : [];
+  for (const e of (serie.length ? serie : [ev])) traitPhrase.push(pointPhrase(e));
+  dessinerMain();
+});
+const leverPhrase = () => { if (traitPhrase) { traitPhrase = null; sauver(); auDisque(); afficherPhrase(); } };
+$('main-phrase').addEventListener('pointerup', leverPhrase); $('main-phrase').addEventListener('pointercancel', leverPhrase);
+sauver(); afficherPhrase();
+addEventListener('resize', dessinerMain);
+
+infos().then(d => {
+  connues = d.ecritures || [];
+  alphabet = [...d.lettres].filter(c => SORTES.some(([, m]) => m.test(c))).join('');
+  $('familles').innerHTML = SORTES.map(([nom, motif], k) => {
+    const n = [...alphabet].filter(c => motif.test(c)).length;
+    return `<label class="inter"><input type="checkbox" data-k="${k}"${etat.familles[k] ? ' checked' : ''}><span>${nom} <small>${n} × 2</small></span></label>`;
+  }).join('');
+  $('familles').onchange = ev => { etat.familles[+ev.target.dataset.k] = ev.target.checked; etat.i = Math.min(etat.i, ordre().length); sauver(); afficher(); };
+  afficher();
+  if (Object.keys(etat.lettres).length || Object.keys(etat.phrases.ecrits).length) auDisque();   // ce qui est déjà écrit part tout de suite sur le disque
+});
+addEventListener('resize', dessiner);
+</script>
+</body>
+</html>

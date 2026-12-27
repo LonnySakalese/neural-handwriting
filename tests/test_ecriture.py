@@ -442,3 +442,40 @@ def test_mesure_de_la_page():
     decale = mesures([("o", o), ("a", [o[0] + [0, 0.2]]), ("l", l), ("h", l)])
     assert np.isclose(decale["ligne"], np.std([0, 0.2, 0, 0])) and np.isclose(decale["taille"], 0)
     assert mesures([("g", [o[0] - [0, 3]]), ("o", o), ("a", o), ("l", l)])["ligne"] == 0   # g ne compte pas pour la ligne
+
+
+def test_empreinte_de_style_apprise_sans_toucher_au_reseau(stylo):
+    """Apprendre une écriture ne change aucun poids : seule une empreinte neuve est cherchée, et elle explique mieux."""
+    from ecriture.style import apprendre_empreinte, perte_avec
+    avant = {k: v.copy() for k, v in stylo.p.items()}
+    lettres = [exemple("a", 0, [[0, .2], [.3, .9], [.6, .1], [.7, .5]], [0, 0, 0, 2]), exemple("b", 0, [[0, 1], [.1, 0], [.4, .3]], [0, 0, 2])]
+    e = apprendre_empreinte(stylo, lettres, tours=40)
+    for k in avant:
+        assert np.array_equal(stylo.p[k], avant[k]), k
+    assert e.shape == (stylo.p["S"].shape[1],)
+    assert perte_avec(stylo, lettres, e) < perte_avec(stylo, lettres, stylo.p["S"].mean(0))
+
+
+def test_lettres_de_la_page_mises_comme_uji():
+    """Pixels de la page (y vers le bas) -> lettre posée sur la ligne, hauteur des petites lettres = 1."""
+    from ecriture.style import exemples_depuis
+    guides = {"ligne": 200, "x": 140}
+    o = [[[30 + 20 * np.cos(t), 170 + 30 * np.sin(t)] for t in np.linspace(0, 6.2, 30)]]   # un o entre les deux lignes
+    ex = exemples_depuis({"o": [o, o]}, guides)
+    assert [e[0] for e in ex] == ["o", "o"] and [e[2] for e in ex] == [1, 2]
+    pos = ex[0][3]
+    assert pos[:, 1].min() == pytest.approx(0, abs=0.05) and pos[:, 1].max() == pytest.approx(1, abs=0.05)
+    assert ex[0][4][-1] == traits.FIN
+
+
+def test_style_d_une_ecriture_inconnue_ou_piegee():
+    from ecriture.groupes import PERSONNE
+    from ecriture.style import style_de
+
+    class Plume1:
+        stylos = [None]
+    for nom in (None, "inconnue-xyz", "../../secret", "A B"):
+        assert style_de(Plume1, nom) == PERSONNE
+    with pytest.raises(ValueError):
+        lire_demande({"texte": "a", "ecriture": "../x"})
+    assert lire_demande({"texte": "a", "ecriture": "moi"})["ecriture"] == "moi"

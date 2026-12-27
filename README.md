@@ -62,6 +62,14 @@ better: 99.1% against 98.3% at 0.8, the setting of the official scores (log shee
 
 ![The network writes a sentence](docs/images/en/ecrire.png)
 
+**Your own handwriting.** On the *Your handwriting* page, you write each character twice; the network then writes in a style
+close to yours, in 1 to 2 minutes. The network itself does not change: only a style fingerprint of 24 numbers per network
+is learned (`ecriture/style.py`), and your letters stay on your computer. Tested on 10 UJI writers (learned on their first
+trial, checked on the second, never seen), the fingerprint explains their handwriting better than the average style in 37
+cases out of 40. Honest limit: it stays legible at the level of real people for letters (95.8% lowercase, 87.7% uppercase),
+but below them for digits and punctuation (93.0% and 91.4%, against 99% for the imitated style), and it can only mix the
+60 styles it knows, not invent a very different one (log sheet E11).
+
 What helped most: learning in small groups of letters, a state machine that tells the network where it is in the letter,
 two independent judges (shape and gesture), and aiming at the previous stroke when the pen comes back down. Details in
 [ecriture/README.md](ecriture/README.md), and the log book in [docs/journal-ecriture.md](docs/journal-ecriture.md).
