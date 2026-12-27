@@ -93,6 +93,7 @@ Sous le texte écrit, la page montre le réseau au travail, point par point : ce
 | `lecteur.py` | Les deux juges |
 | `groupes.py` | L'entraînement par groupes, enregistré dans `modeles/` |
 | `brush.py` | Lit les vrais mots attachés |
+| `phrases.py` | Réseau qui écrit des phrases entières (PyTorch pour l'entraînement) ; appris sur les personnes de numéro pair de BRUSH |
 | `decoupe.py` | Découpe une phrase écrite en caractères (le texte est connu) ; réglé et noté sur des personnes différentes de BRUSH |
 | `liaisons.py` | Le réseau qui attache les lettres |
 | `ecrire.py` | La mise en page, et le choix du réseau pour chaque caractère |

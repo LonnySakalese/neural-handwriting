@@ -1,6 +1,6 @@
 # Écriture au stylo et témoin du morpion : NumPy seul
 numpy>=1.26
-# Paliers de dessin du morpion
+# Paliers de dessin du morpion, et entraînement du réseau de phrases
 torch>=2.2
 # GIF du réseau qui écrit (python -m ecriture.animer)
 pillow>=10

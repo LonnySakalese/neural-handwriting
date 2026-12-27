@@ -6,6 +6,9 @@ ecriture/iam/
 ecriture/brush/
 *.partiel
 ecriture/modeles/essais/
+# réseau de phrases (appris sur BRUSH, non commercial) : publié plus tard, une fois testé
+ecriture/modeles/phrases.pt*
+ecriture/modeles/phrases_suivi.json
 
 # morpion : fichiers temporaires des entraînements (les direct_*.json, eux, gardent les résultats affichés par le site)
 morpion/modeles/*.tmp
