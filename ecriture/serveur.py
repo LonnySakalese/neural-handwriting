@@ -27,6 +27,7 @@ FICHIERS = {"/": ("accueil.html", "text/html"), "/ecrire": ("ecrire.html", "text
             "/reseau": ("reseau.html", "text/html"), "/comment": ("comment.html", "text/html"),
             "/entrainement": ("entrainement.html", "text/html"), "/carnet": ("carnet.html", "text/html"), "/morpion": ("morpion.html", "text/html"), "/morpion-entrainement": ("morpion-entrainement.html", "text/html"),
             "/liaisons": ("liaisons.html", "text/html"), "/mon-ecriture": ("mon-ecriture.html", "text/html"),
+            "/phrases": ("phrases.html", "text/html"),
             "/style.css": ("style.css", "text/css"), "/commun.js": ("commun.js", "text/javascript"),
             "/langue.js": ("langue.js", "text/javascript")}
 MOTS = {1: ["ixia", "oxo", "axio"], 2: ["filet", "halte", "taxi"],
@@ -94,6 +95,35 @@ def lire_demande(d):
     return {"texte": str(d.get("texte", ""))[:600], "ecriture": ecriture, "attache": d.get("attache") is True, "soin": soin, "largeur": largeur,
             "graine": abs(int(d.get("graine", 0))), "suivre": None if suivre is None else abs(int(suivre)),
             "controle": d.get("controle", True) is not False}
+
+
+MODELE_PHRASES = Path(__file__).with_name("modeles") / "phrases.pt"
+_PHRASES = {"date": None, "modele": None, "epoque": 0}
+
+
+def suivi_phrases():
+    """Où en est l'entraînement du réseau de phrases (page Réseau de phrases). PyTorch n'est chargé qu'ici, à la demande."""
+    from ecriture.phrases import EPOQUES
+    f = MODELE_PHRASES.with_name("phrases_suivi.json")
+    suivi = json.loads(f.read_text("utf-8")) if f.exists() else []
+    maj = f.stat().st_mtime if f.exists() else time.time()
+    attente = 60 * max(30, 2.5 * suivi[-1]["minutes"]) if suivi else 3600
+    return {"suivi": suivi, "epoques": EPOQUES, "maj": maj, "en_cours": time.time() - maj < attente}
+
+
+def ecrire_phrase(texte, personne, soin, graine):
+    """Le réseau tel qu'il est à la dernière époque sauvée (relu quand le fichier change)."""
+    import torch
+    from ecriture.phrases import charger_modele, ecrire as ecrire_ligne
+    date = MODELE_PHRASES.stat().st_mtime
+    if _PHRASES["date"] != date:
+        torch.set_num_threads(2)   # l'entraînement garde les autres cœurs
+        modele, sauve = charger_modele(MODELE_PHRASES)
+        _PHRASES.update(date=date, modele=modele, epoque=sauve["epoque"])
+    modele = _PHRASES["modele"]
+    style = modele.style.weight[personne % len(modele.personnes)]
+    traits = ecrire_ligne(modele, texte, style, soin=soin, graine=graine)
+    return {"traits": [[[round(float(x), 3), round(float(y), 3)] for x, y in t] for t in traits], "epoque": _PHRASES["epoque"]}
 
 
 class Serveur(BaseHTTPRequestHandler):
@@ -183,6 +213,8 @@ class Serveur(BaseHTTPRequestHandler):
                 return self._repondre(200, {**d, "maintenant": time.time()})
             except (OSError, ValueError, KeyError):
                 return self._repondre(404, {"erreur": "aucun entraînement"})
+        if chemin == "/phrases/suivi":
+            return self._repondre(200, suivi_phrases())
         if chemin == "/infos":
             simples = "".join(c for c in self.lettres + "%" if c not in ACCENTS and set(decomposer(c)) <= set(self.lettres))
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
@@ -202,6 +234,8 @@ class Serveur(BaseHTTPRequestHandler):
             return self._mesurer_phrase()
         if self.path == "/mon-ecriture/comparer":
             return self._comparer()
+        if self.path == "/phrases/ecrire":
+            return self._ecrire_phrase()
         if self.path != "/ecrire":
             return self._repondre(404, {"erreur": "introuvable"})
         try:
@@ -217,6 +251,22 @@ class Serveur(BaseHTTPRequestHandler):
             style, allure = style_de(self.stylo, ecriture), allure_de(ecriture)   # l'allure : réglée sur tes phrases (geste.py)
             page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, style=style, allure=allure, **reglages)
         self._repondre(200, page)
+
+    def _ecrire_phrase(self):
+        """Une phrase écrite par le réseau de phrases tel qu'il est maintenant (dernière époque sauvée)."""
+        try:
+            d = self._lire_json(2000)
+            texte, personne, soin = str(d["texte"])[:60], int(d["personne"]), float(d.get("soin", 1.0))
+            if not texte.strip() or not 0 <= soin <= 3:
+                raise ValueError
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            return self._repondre(400, {"erreur": "demande illisible"})
+        with self.verrou:
+            try:
+                r = ecrire_phrase(texte, personne, soin, abs(int(d.get("graine", 0))))
+            except FileNotFoundError:
+                return self._repondre(404, {"erreur": "pas encore de réseau de phrases sauvé"})
+        self._repondre(200, r)
 
     def _lire_json(self, limite):
         taille = int(self.headers.get("Content-Length", 0))

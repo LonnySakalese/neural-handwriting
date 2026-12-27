@@ -15,6 +15,24 @@ document.documentElement.lang = LANGUE;
 
 /* Les textes, nombres remplacés par #. */
 const EN = {
+  // ---------- Réseau de phrases
+  'Réseau de phrases': 'Sentence network', 'Réseau de phrases · neural-handwriting': 'Sentence network · neural-handwriting',
+  "Un seul réseau écrit la ligne entière : les liaisons, les espaces et la pente viennent de lui, pas de règles. Il apprend sur les phrases de # personnes de BRUSH (numéro pair) ; les # autres ne lui sont jamais montrées, elles servent au test.":
+    'One network writes the whole line: the joins, the spaces and the slant come from it, not from rules. It learns from the sentences of # BRUSH writers (even numbers); the other # are never shown to it, they are kept for the test.',
+  'Lecture du suivi…': 'Reading progress…', 'Phrases mises de côté (jamais apprises)': 'Held-out sentences (never learned)',
+  'Phrases apprises': 'Learned sentences', 'Plus bas = mieux': 'Lower = better', "Ce qu'il écrit maintenant": 'What it writes now',
+  "Trois personnes de l'entraînement, chacune avec son empreinte de style. Le dessin se refait tout seul à chaque époque finie. Il a appris sur des phrases en anglais : les lettres accentuées lui sont inconnues.":
+    'Three training writers, each with their own style fingerprint. The drawing redraws itself after each finished epoch. It learned from English sentences: accented letters are unknown to it.',
+  'Phrase à écrire': 'Sentence to write', 'Soin': 'Care', 'Autres personnes': 'Other writers', 'Perte par époque': 'Loss per epoch',
+  'Époque': 'Epoch', 'époque': 'epoch', 'époques': 'epochs', 'sur': 'of', 'par époque': 'per epoch', 'fin vers': 'ends around',
+  'en pause': 'paused', 'demain': 'tomorrow', 'Fini': 'Done', 'Personne': 'Writer', 'Serveur injoignable.': 'Server unreachable.',
+  "Pas encore d'époque finie : la première arrive dans une vingtaine de minutes.": 'No epoch finished yet: the first one comes in about twenty minutes.',
+  "Le réseau n'a encore fini aucune époque.": 'The network has not finished any epoch yet.', 'Le réseau écrit…': 'The network is writing…',
+  'Écriture impossible :': 'Cannot write:',
+  'Époque # sur # · # min par époque · fin vers #:#': 'Epoch # of # · # min per epoch · ends around #:#',
+  'Époque # sur # · # min par époque · fin vers #:# (demain)': 'Epoch # of # · # min per epoch · ends around #:# (tomorrow)',
+  'Époque # sur # · # min par époque · en pause': 'Epoch # of # · # min per epoch · paused', 'Fini : # époques.': 'Done: # epochs.',
+  'Personne # · époque #': 'Writer # · epoch #', 'époque #': 'epoch #', 'Époque # : #': 'Epoch #: #',
   // ---------- Menu et cadre
   'Tableau de bord': 'Dashboard', 'Écriture': 'Handwriting', 'Écrire': 'Write', 'Notes neuronales': 'Neural scores', 'Entraînement': 'Training',
   'Temps total pour écrire la phrase': 'Total time to write the sentence',

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réseau de phrases · neural-handwriting</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<style>
+:root { color-scheme:light; --encre:#191919; --gris:#666; --trait:#e4e4e4; --bleu:#257de0; --orange:#d9822b; }
+* { box-sizing:border-box; }
+main { max-width:1040px; margin:0 auto; padding:32px 24px 60px; }
+h1 { font-size:22px; font-weight:600; margin:0 0 4px; } h2 { font-size:16px; font-weight:600; margin:0 0 6px; }
+section { margin-top:32px; }
+.aide { color:var(--gris); margin:0 0 10px; max-width:760px; }
+button, input, select { font:inherit; color:inherit; }
+button { border:1px solid #bbb; border-radius:6px; background:#fff; padding:7px 12px; cursor:pointer; } button:hover { background:#f5f5f5; }
+button.principal { background:#1f3a8a; border-color:#1f3a8a; color:#fff; } button.principal:hover { background:#29469e; }
+button:disabled { opacity:.5; cursor:default; }
+:focus-visible { outline:2px solid var(--bleu); outline-offset:2px; }
+#etat { font-variant-numeric:tabular-nums; margin:0 0 8px; }
+.avance { height:8px; border-radius:4px; background:#eee; overflow:hidden; max-width:760px; } .avance i { display:block; height:100%; width:0; background:var(--bleu); }
+.courbe { position:relative; max-width:760px; height:220px; margin-top:16px; } .courbe svg { display:block; width:100%; height:220px; overflow:visible; } .courbe text { font-size:12px; fill:var(--gris); }
+.legende { color:var(--gris); font-size:13px; margin:10px 0 0; } .legende span { margin-right:16px; white-space:nowrap; } .legende i { display:inline-block; width:14px; height:3px; margin-right:6px; vertical-align:3px; }
+.reglages { display:flex; flex-wrap:wrap; gap:12px 18px; align-items:center; margin:0 0 12px; }
+.reglages label { display:flex; gap:8px; align-items:center; color:var(--gris); }
+#texte { width:min(420px, 100%); border:1px solid #bbb; border-radius:6px; padding:7px 10px; color:var(--encre); }
+#soin { width:120px; accent-color:var(--encre); }
+.lignes { display:grid; gap:10px; }
+.ligne { border:1px solid var(--trait); border-radius:6px; background:#fdfcf7; }
+.ligne p { margin:0; padding:6px 12px 0; color:var(--gris); font-size:13px; }
+.ligne canvas { display:block; width:100%; height:120px; }
+#message { color:var(--gris); min-height:22px; margin:8px 0 0; }
+[hidden] { display:none !important; }
+@media (max-width:760px) { main { padding:20px 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Réseau de phrases</h1>
+  <p class="aide">Un seul réseau écrit la ligne entière : les liaisons, les espaces et la pente viennent de lui, pas de règles.
+    Il apprend sur les phrases de 85 personnes de BRUSH (numéro pair) ; les 85 autres ne lui sont jamais montrées, elles servent au test.</p>
+
+  <section>
+    <h2>Entraînement</h2>
+    <p id="etat">Lecture du suivi…</p>
+    <div class="avance"><i id="barre"></i></div>
+    <div class="courbe" id="courbe"></div>
+    <p class="legende"><span><i style="background:var(--bleu)"></i>Phrases mises de côté (jamais apprises)</span><span><i style="background:var(--orange)"></i>Phrases apprises</span><span>Plus bas = mieux</span></p>
+  </section>
+
+  <section>
+    <h2>Ce qu'il écrit maintenant</h2>
+    <p class="aide">Trois personnes de l'entraînement, chacune avec son empreinte de style. Le dessin se refait tout seul à chaque époque finie.
+      Il a appris sur des phrases en anglais : les lettres accentuées lui sont inconnues.</p>
+    <div class="reglages">
+      <input id="texte" value="hello world, the quick brown fox" maxlength="60" aria-label="Phrase à écrire">
+      <label>Soin <input id="soin" type="range" min="0" max="2" step="0.25" value="1"></label>
+      <button class="principal" id="ecrire">Écrire</button>
+      <button id="autres">Autres personnes</button>
+    </div>
+    <div class="lignes" id="lignes"></div>
+    <p id="message"></p>
+  </section>
+</main>
+<script src="/langue.js"></script>
+<script src="/commun.js"></script>
+<script>
+let suivi = [], personnes = [3, 21, 60], vu = -1, occupe = false;
+const fr = (v, n = 2) => v.toFixed(n).replace('.', ',').replace('-', '−');
+
+function dessinerCourbe() {
+  const boite = $('courbe');
+  if (!suivi.length) { boite.innerHTML = ''; return; }
+  const W = boite.clientWidth || 700, H = 220, g = 46, b = 24;
+  const tous = suivi.flatMap(e => [e.verification, e.apprentissage]);
+  const lo = Math.min(...tous), hi = Math.max(...tous), n = Math.max(suivi.length, 2);
+  const X = i => g + (W - g - 10) * (i) / (n - 1 || 1), Y = v => 8 + (H - b - 8) * (hi - v) / ((hi - lo) || 1);
+  const chemin = cle => suivi.map((e, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(e[cle]).toFixed(1)}`).join('');
+  const graduations = [hi, (hi + lo) / 2, lo].map(v => `<text x="${g - 6}" y="${Y(v) + 4}" text-anchor="end">${fr(v)}</text><line x1="${g}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eee"/>`).join('');
+  boite.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${'Perte par époque'}">${graduations}
+    <path d="${chemin('apprentissage')}" fill="none" stroke="var(--orange)" stroke-width="2"/>
+    <path d="${chemin('verification')}" fill="none" stroke="var(--bleu)" stroke-width="2.5"/>
+    ${suivi.map((e, i) => `<circle cx="${X(i)}" cy="${Y(e.verification)}" r="3" fill="var(--bleu)"><title>${'Époque'} ${e.epoque} : ${fr(e.verification, 3)}</title></circle>`).join('')}
+    <text x="${g}" y="${H - 4}">${'époque'} 1</text><text x="${W - 10}" y="${H - 4}" text-anchor="end">${'époque'} ${suivi.at(-1).epoque}</text></svg>`;
+}
+
+function montrerEtat(d) {
+  suivi = d.suivi;
+  const fait = suivi.length ? suivi.at(-1).epoque : 0;
+  $('barre').style.width = `${100 * fait / d.epoques}%`;
+  if (!fait) { $('etat').textContent = "Pas encore d'époque finie : la première arrive dans une vingtaine de minutes."; }
+  else {
+    const minutes = suivi.slice(-3).reduce((s, e) => s + e.minutes, 0) / Math.min(3, suivi.length);
+    const fin = new Date(d.maj * 1000 + (d.epoques - fait) * minutes * 60000);
+    const heure = fin.toLocaleTimeString(LANGUE === 'fr' ? 'fr-FR' : 'en-GB', { hour:'2-digit', minute:'2-digit' });
+    const jour = fin.toDateString() === new Date().toDateString() ? '' : ` (${'demain'})`;
+    $('etat').textContent = fait >= d.epoques ? `${'Fini'} : ${d.epoques} ${'époques'}.`
+      : `${'Époque'} ${fait} ${'sur'} ${d.epoques} · ${fr(minutes, 0)} min ${'par époque'} · ${d.en_cours ? `${'fin vers'} ${heure}${jour}` : 'en pause'}`;
+  }
+  dessinerCourbe();
+  if (fait !== vu) { vu = fait; if (fait) ecrire(); }
+}
+
+const lireSuivi = () => fetch('/phrases/suivi').then(r => r.json()).then(montrerEtat).catch(() => { $('etat').textContent = 'Serveur injoignable.'; });
+
+function dessinerTraits(canvas, traits) {
+  const r = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * r; canvas.height = h * r;
+  const c = canvas.getContext('2d'); c.scale(r, r); c.clearRect(0, 0, w, h);
+  const pts = traits.flat(); if (!pts.length) return;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const u = Math.min(30, (w - 30) / Math.max(x1 - x0, 1), (h - 16) / Math.max(y1 - y0, 1));
+  const oy = 8 + y1 * u;   // la ligne d'écriture (y = 0) : le haut de l'encre touche le haut de la case
+  c.strokeStyle = '#d6dcef'; c.beginPath(); c.moveTo(0, oy); c.lineTo(w, oy); c.stroke();
+  c.strokeStyle = '#1b2f6b'; c.lineWidth = 1.8; c.lineCap = c.lineJoin = 'round';
+  for (const t of traits) { c.beginPath(); t.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](15 + (x - x0) * u, oy - y * u)); c.stroke(); }
+}
+
+async function ecrire() {
+  if (occupe || !suivi.length) { if (!suivi.length) $('message').textContent = "Le réseau n'a encore fini aucune époque."; return; }
+  occupe = true; $('ecrire').disabled = true; $('message').textContent = 'Le réseau écrit…';
+  const boite = $('lignes'); boite.innerHTML = '';
+  try {
+    for (const p of personnes) {
+      const d = await fetch('/phrases/ecrire', { method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ texte: $('texte').value, personne: p, soin: +$('soin').value, graine: 1 }) }).then(r => r.json());
+      if (d.erreur) throw new Error(d.erreur);
+      const div = document.createElement('div'); div.className = 'ligne';
+      div.innerHTML = `<p>${'Personne'} ${p + 1} · ${'époque'} ${d.epoque}</p><canvas></canvas>`;
+      boite.append(div); dessinerTraits(div.querySelector('canvas'), d.traits);
+    }
+    $('message').textContent = '';
+  } catch (e) { $('message').textContent = "Écriture impossible :" + ' ' + e.message; }
+  occupe = false; $('ecrire').disabled = false;
+}
+
+$('ecrire').onclick = ecrire;
+$('texte').onkeydown = e => { if (e.key === 'Enter') ecrire(); };
+$('autres').onclick = () => { const n = 85; personnes = [0, 1, 2].map(() => Math.floor(Math.random() * n)); ecrire(); };
+onresize = dessinerCourbe;
+lireSuivi(); setInterval(lireSuivi, 60000);
+</script>
+</body>
+</html>

@@ -29,6 +29,7 @@ CACHE = DOSSIER / "brush" / "phrases.npz"
 MODELE = DOSSIER / "modeles" / "phrases.pt"
 
 D_H, COUCHES, D_CAR, D_STYLE, NB_G = 256, 3, 32, 32, 20
+EPOQUES = 50
 LOT, MAX_POINTS, SAUT_MAX = 32, 600, 15.0
 ECHELLE = np.array([2.5, 2.5, 1.0], np.float32)   # mouvements ramenés vers un écart-type de 1 pour le réseau
 
@@ -189,7 +190,7 @@ def charger_modele(chemin=MODELE):
 
 
 # --- entraîner -------------------------------------------------------------------------------------------
-def entrainer(epoques=50, minutes=None, chemin=MODELE, sur=None, pas_eval=None):
+def entrainer(epoques=EPOQUES, minutes=None, chemin=MODELE, sur=None, pas_eval=None):
     torch.manual_seed(0)
     preparer()
     toutes = charger(0)                                 # personnes de numéro pair seulement
