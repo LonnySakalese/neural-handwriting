@@ -133,5 +133,5 @@ Each project explains its own commands in its README.
 ## License
 
 The code is under the [MIT license](LICENSE). Exception: the joined-up letter networks (`ecriture/modeles/liaisons_*.npz`)
-are trained on BRUSH, which is for non-commercial use only, so they are under CC BY-NC 4.0.
+and the sentence-cutting settings (`decoupe.json`, `largeurs.json`) are learned from BRUSH, which is for non-commercial use only, so they are under CC BY-NC 4.0.
 Datasets keep their own licenses; they are downloaded, not redistributed here.

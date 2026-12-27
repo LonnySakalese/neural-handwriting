@@ -206,7 +206,7 @@ const PH = { ligne: 110, x: 78, marge: 16 };          // pixels : ligne d'écrit
 const UNITE = PH.ligne - PH.x;                         // une hauteur de x, en pixels
 const PHRASES = ['bonjour tout le monde', 'le chat dort au soleil', 'portez ce vieux whisky au juge blond qui fume',
   "il fait beau aujourd'hui", 'rendez-vous à 14h30 devant la gare', 'le vif renard brun saute par-dessus le chien',
-  'quel temps fait-il demain ?', 'neural handwriting', 'Hello world! My name is Lonny', 'zéro un deux trois 0123456789'];
+  'quel temps fait-il demain ?', 'neural handwriting', 'Hello world! How are you today?', 'zéro un deux trois 0123456789'];
 etat.phrases = etat.phrases || { i: 0, ecrits: {} };
 etat.phrases.seance = etat.phrases.seance || 1;
 if (etat.phrase) {                                   // l'ancienne phrase unique devient le premier essai de la première phrase
@@ -216,7 +216,7 @@ if (etat.phrase) {                                   // l'ancienne phrase unique
 const ordrePhrases = [0, 1].flatMap(fois => PHRASES.map((_, k) => [k, fois]));
 const cleDe = (k, fois, seance = etat.phrases.seance) => (seance > 1 ? `s${seance}-` : '') + k + '-' + fois;   // séance 1 : « 3-1 », comme au début
 const clePhrase = () => cleDe(...ordrePhrases[etat.phrases.i]);
-const textePhrase = () => PHRASES[ordrePhrases[etat.phrases.i][0]];
+const textePhrase = () => etat.phrases.ecrits[clePhrase()]?.texte || PHRASES[ordrePhrases[etat.phrases.i][0]];   // un essai garde le texte qu'il a écrit
 const ecritPhrase = () => etat.phrases.ecrits[clePhrase()] || (etat.phrases.ecrits[clePhrase()] = { texte: textePhrase(), traits: [] });
 let traitPhrase = null, graine = hasard(), connues = [], allureCourante = null;
 

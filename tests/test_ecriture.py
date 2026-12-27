@@ -531,3 +531,24 @@ def test_allure_penche_et_ondule_sans_changer_les_formes():
     vague = {**droite, "ondulation": 0.3}
     assert ecrire(plume, "ab ba", graine=3, controle=False, largeur=200, allure=vague)["traits"] == \
         ecrire(plume, "ab ba", graine=3, controle=False, largeur=200, allure=vague)["traits"]
+
+
+def test_decoupe_une_phrase_en_caracteres():
+    """Des lettres bien séparées, deux mots : chaque trait va au bon caractère, sans lire la réponse."""
+    import json
+    from ecriture.decoupe import FICHIER_LARGEURS, Modele, decouper_dp, normaliser
+    modele = Modele(json.loads(FICHIER_LARGEURS.with_name("decoupe.json").read_text("utf-8")))
+    a = np.linspace(0, 2 * np.pi, 30)
+    rond = np.c_[0.5 + 0.5 * np.sin(a), 0.5 + 0.5 * np.cos(a)]        # un « o » d'un x de haut
+    baton = np.c_[np.zeros(15), np.linspace(1, 0, 15)]                # un « i » sans point
+    x, traits, attendu = 0.0, [], []
+    for k, c in enumerate("oi oo"):
+        if c == " ":
+            x += 1.4
+            continue
+        t = (rond if c == "o" else baton) + [x, 0]
+        traits.append(t * 40 + [100, 300])
+        attendu.append(k)
+        x += (1.0 if c == "o" else 0.0) + 0.35
+    trouves = decouper_dp(normaliser(traits), "oi oo", modele)
+    assert [int(np.bincount(t).argmax()) for t in trouves] == attendu

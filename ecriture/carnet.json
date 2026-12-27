@@ -819,6 +819,37 @@
       "commande": "python -m ecriture.geste <nom>"
     },
     {
+      "id": "E14",
+      "date": "2026-12-27",
+      "reseau": "Aucun",
+      "statut": "confirme",
+      "titre": "Découper une phrase en caractères, pour n'importe qui",
+      "question": "Une phrase écrite, son texte connu : peut-on retrouver où commence chaque caractère, pour des personnes jamais vues ?",
+      "methode": "L'encre est coupée aux levers de stylo et aux creux des traits (là où deux lettres attachées se rejoignent). Puis une programmation dynamique choisit, dans l'ordre du texte, le regroupement de morceaux le plus probable : nombre de morceaux habituel de chaque caractère, largeur habituelle, écart habituel entre deux caractères (dans un mot ou entre deux mots), et chance qu'un lever ou un creux soit une vraie coupure. La ligne et la taille de l'écriture se trouvent dans l'encre seule. Ces habitudes sont apprises sur les personnes de BRUSH de numéro pair (20 phrases chacune), puis figées ; la note se fait sur les 85 personnes de numéro impair (10 phrases chacune), où chaque point porte la vraie réponse. Aucun réglage n'a été fait sur une écriture enregistrée sur la page.",
+      "temoin": "Couper l'encre en largeurs proportionnelles aux largeurs habituelles des caractères.",
+      "resultats": {
+        "colonnes": [
+          "Méthode",
+          "Points dans le bon caractère (moyenne)",
+          "Pire personne"
+        ],
+        "lignes": [
+          [
+            "Largeurs proportionnelles",
+            "67,4 %",
+            "52,0 %"
+          ],
+          [
+            "Programmation dynamique",
+            "96,6 %",
+            "79,1 %"
+          ]
+        ]
+      },
+      "conclusion": "Sur 85 personnes qu'il n'a jamais vues, le découpage range 96,6 % des points dans le bon caractère, sans réseau de neurones. La pire personne reste à 79 % : ce sont des écritures très attachées, où une coupure tombe au milieu d'un trait sans creux net. Limite : dans BRUSH, 91 % des vraies coupures tombent sur un lever de stylo ; une écriture plus attachée que la moyenne sera moins bien coupée. Sur les phrases de Lonny, il n'y a pas de vraie réponse : le découpage se regarde à l'œil, il est juste presque partout, avec des erreurs sur les lettres en plusieurs traits (z, k). Ce découpage sert ensuite à apprendre, pour n'importe qui, quelles paires de lettres il attache.",
+      "commande": "python -m ecriture.decoupe"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

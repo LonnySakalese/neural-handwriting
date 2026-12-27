@@ -134,5 +134,5 @@ Chaque projet explique ses propres commandes dans son README.
 ## Licence
 
 Le code est sous [licence MIT](LICENSE). Exception : les réseaux de liaisons (`ecriture/modeles/liaisons_*.npz`)
-sont appris sur BRUSH, réservé à un usage non commercial, et sont donc sous CC BY-NC 4.0.
+et les réglages du découpage des phrases (`decoupe.json`, `largeurs.json`) sont appris sur BRUSH, réservé à un usage non commercial, et sont donc sous CC BY-NC 4.0.
 Les jeux de données gardent leur propre licence ; ils sont téléchargés, pas redistribués ici.

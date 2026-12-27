@@ -93,6 +93,7 @@ Sous le texte écrit, la page montre le réseau au travail, point par point : ce
 | `lecteur.py` | Les deux juges |
 | `groupes.py` | L'entraînement par groupes, enregistré dans `modeles/` |
 | `brush.py` | Lit les vrais mots attachés |
+| `decoupe.py` | Découpe une phrase écrite en caractères (le texte est connu) ; réglé et noté sur des personnes différentes de BRUSH |
 | `liaisons.py` | Le réseau qui attache les lettres |
 | `ecrire.py` | La mise en page, et le choix du réseau pour chaque caractère |
 | `serveur.py`, `site/` | Le site (accueil, écrire, notes neuronales, dans le réseau, explication) et le test à l'œil |
@@ -112,4 +113,4 @@ Tests : `python -m pytest tests/test_ecriture.py tests/test_liaisons.py`
 
 Les liaisons sont apprises sur [BRUSH](https://github.com/brownvc/decoupled-style-descriptors) (Kotani, Tellex et Tompkin, ECCV 2020) : 170 personnes, chaque point porte sa lettre. Pour réentraîner, télécharger l'archive depuis leur page et la placer dans `ecriture/brush/brush.zip`.
 
-**Usage non commercial seulement.** Cette condition couvre BRUSH et tout réseau entraîné avec : `modeles/liaisons_*.npz` est donc partagé sous licence [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr).
+**Usage non commercial seulement.** Cette condition couvre BRUSH et tout réseau entraîné avec : `modeles/liaisons_*.npz`, `modeles/decoupe.json` et `modeles/largeurs.json` sont donc partagés sous licence [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.fr).

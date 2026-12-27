@@ -7,7 +7,7 @@ taille mesurée de l'écriture elle-même : une écriture plus grande n'a pas «
 Le réseau se mesure de la même façon (ses pages sont déjà en hauteurs de x, ligne à y = 0), sauf le temps :
 il trace point par point, sans horloge réelle, donc pas de vitesse ni de durée pour lui.
 
-    python -m ecriture.geste lonny     # ta variation naturelle, puis le réseau comparé à elle
+    python -m ecriture.geste <nom>     # ta variation naturelle, puis le réseau comparé à elle
 """
 import json
 import sys

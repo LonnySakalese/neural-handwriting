@@ -304,6 +304,37 @@
       "commande": "python -m ecriture.geste <nom>"
     },
     {
+      "id": "E14",
+      "date": "2026-12-27",
+      "reseau": "None",
+      "statut": "confirme",
+      "titre": "Cutting a sentence into characters, for anyone",
+      "question": "A written sentence whose text is known: can we find where each character starts, for people never seen?",
+      "methode": "The ink is cut at pen lifts and at the dips of the strokes (where two joined letters meet). A dynamic program then chooses, in text order, the most likely grouping of pieces: usual number of pieces per character, usual width, usual gap between two characters (within a word or between words), and chance that a lift or dip is a real cut. The line and size of the handwriting are found from the ink alone. These habits are learned on the BRUSH writers with an even number (20 sentences each), then frozen; scoring is on the 85 writers with an odd number (10 sentences each), where every point carries the true answer. No setting was tuned on a handwriting recorded on the page.",
+      "temoin": "Cutting the ink in widths proportional to the usual widths of the characters.",
+      "resultats": {
+        "colonnes": [
+          "Method",
+          "Points in the right character (mean)",
+          "Worst writer"
+        ],
+        "lignes": [
+          [
+            "Proportional widths",
+            "67.4%",
+            "52.0%"
+          ],
+          [
+            "Dynamic programming",
+            "96.6%",
+            "79.1%"
+          ]
+        ]
+      },
+      "conclusion": "On 85 writers it has never seen, the cutting puts 96.6% of the points in the right character, with no neural network. The worst writer stays at 79%: very joined handwriting, where a cut falls in the middle of a stroke with no clear dip. Limit: in BRUSH, 91% of the true cuts fall on a pen lift; handwriting more joined than average will be cut less well. On Lonny's sentences there is no true answer: the cutting is checked by eye, it is right almost everywhere, with mistakes on letters made of several strokes (z, k). This cutting then serves to learn, for anyone, which letter pairs they join.",
+      "commande": "python -m ecriture.decoupe"
+    },
+    {
       "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
       "titre": "Stage 1: the baseline that plays without drawing",
       "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",
