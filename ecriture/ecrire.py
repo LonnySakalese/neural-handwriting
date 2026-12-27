@@ -49,14 +49,18 @@ def poser(c, dessin, traits):
 
 
 def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=None, suivre=None, controle=True, lieur=None,
-           mise_en_page=True):
+           mise_en_page=True, allure=None):
     """Renvoie {traits, lignes, ignores} ; un trait = [[x, y], ...], y vers le bas, unité = hauteur d'un « x ».
 
     controle : False pour voir le réseau seul, sans le contrôleur.
     `ecrites` : les caractères tracés, dans l'ordre. Avec `suivre` (le numéro de l'un d'eux), `suivi` détaille son tracé.
     `lieur` : le réseau qui attache les lettres (`liaisons.py`) ; des lettres liées forment un seul bloc.
     `mise_en_page` : pose chaque caractère sur la ligne (voir `poser`) ; False pour les garder où le réseau les a mis.
+    `allure` : l'allure d'une écriture apprise sur ses phrases (geste.ajuster_allure) : {pente, ondulation, derive, liaison}.
+    Appliquée autour du réseau, groupe de lettres attachées par groupe ; les formes restent les siennes.
     """
+    hasard = np.random.default_rng(None if graine is None else [graine, 7])
+    vague = 0.0
     texte = texte.translate(REMPLACEMENTS)
     signes = set(stylo.alphabet if lettres is None else lettres)
     connus = {c for c in texte if c not in ACCENTS and set(decomposer(c)) <= signes}
@@ -79,7 +83,14 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
             if lieur:
                 numero += 1
                 lettres = lier(lieur, list(zip((decomposer(c)[0] for c in mot), lettres)), soin,
-                               None if graine is None else [graine, numero])
+                               None if graine is None else [graine, numero], part=allure["liaison"] if allure else 1.0)
+            if allure:   # pente : chaque groupe penche autour de sa ligne ; ondulation : il monte ou descend un peu
+                penche = np.tan(np.radians(allure["pente"]))
+                groupes = []
+                for l in lettres:
+                    vague = 0.5 * vague + np.sqrt(0.75) * allure["ondulation"] * hasard.standard_normal()
+                    groupes.append([np.c_[t[:, 0] + penche * t[:, 1], t[:, 1] + vague] for t in l])
+                lettres = groupes
             gauches = [np.vstack(l)[:, 0].min() for l in lettres]
             tailles = [np.vstack(l)[:, 0].max() - g + ENTRE for l, g in zip(lettres, gauches)]
             if x and x + sum(tailles) > largeur:
@@ -87,7 +98,8 @@ def ecrire(stylo, texte, style=None, soin=0.8, largeur=40, graine=None, lettres=
             for lettre, g, t in zip(lettres, gauches, tailles):
                 if x and x + t > largeur:  # mot plus long qu'une ligne entière
                     x, ligne = 0.0, ligne + 1
-                traits += [np.round(s * [1, -1] + [x - g, ligne * INTERLIGNE], 3).tolist() for s in lettre]
+                monte = np.tan(np.radians(allure["derive"])) * x if allure else 0.0   # la ligne monte ou descend
+                traits += [np.round(s * [1, -1] + [x - g, ligne * INTERLIGNE - monte], 3).tolist() for s in lettre]
                 x += t
             x += ESPACE - ENTRE
     return {"traits": traits, "lignes": ligne + 1, "ignores": ignores, "ecrites": ecrites, "suivi": suivi}

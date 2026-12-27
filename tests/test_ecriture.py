@@ -515,3 +515,19 @@ def test_rien_ne_se_perd_en_enregistrant(tmp_path, monkeypatch):
     assert garde["lettres"]["a"][0] == [] and garde["lettres"]["a"][1]   # la 2e fois reste à sa place
     archives = list((tmp_path / "archives").glob("moi-*.json"))
     assert len(archives) == 1 and "0-0" in json.loads(archives[0].read_text("utf-8"))["phrases"]
+
+
+def test_allure_penche_et_ondule_sans_changer_les_formes():
+    """L'allure incline chaque groupe autour de sa ligne et le fait monter ou descendre ; même graine, même page."""
+    plume = Plume([(Stylo("ab", precision=np.float64), "ab")])
+    sans = ecrire(plume, "ab ba", graine=3, controle=False, largeur=200)
+    droite = {"pente": 0.0, "ondulation": 0.0, "derive": 0.0, "liaison": 1.0}
+    assert ecrire(plume, "ab ba", graine=3, controle=False, largeur=200, allure=droite)["traits"] == sans["traits"]
+    penche = ecrire(plume, "ab ba", graine=3, controle=False, largeur=200, allure={**droite, "pente": 20.0})
+    for a, b in zip(sans["traits"], penche["traits"]):
+        a, b = np.array(a), np.array(b)
+        assert np.allclose(a[:, 1], b[:, 1])                       # même hauteur
+        assert np.allclose(np.diff(b[:, 0]) - np.diff(a[:, 0]), -np.tan(np.radians(20)) * np.diff(a[:, 1]), atol=2e-3)
+    vague = {**droite, "ondulation": 0.3}
+    assert ecrire(plume, "ab ba", graine=3, controle=False, largeur=200, allure=vague)["traits"] == \
+        ecrire(plume, "ab ba", graine=3, controle=False, largeur=200, allure=vague)["traits"]

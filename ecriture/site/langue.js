@@ -56,7 +56,11 @@ const EN = {
   '# °': '#°',
   '# s': '# s',
   '# %': '#%',
-  'Ton écriture': 'Your handwriting', 'Récupéré depuis le disque :': 'Recovered from disk:', 'Phrases': 'Sentences', '← Précédente': '← Previous', 'Suivante →': 'Next →', 'Télécharger une copie': 'Download a copy',
+  'Ton écriture': 'Your handwriting', 'Ton empreinte seule': 'Your fingerprint alone', 'Empreinte + allure': 'Fingerprint + allure', 'Écriture de base': 'Default handwriting',
+  'Ton allure :': 'Your allure:', 'pente': 'slant', 'ondulation': 'waviness', 'montée': 'rise', 'liaisons': 'joins',
+  "Ton allure : 4 nombres mesurés sur tes phrases (pente, ondulation, montée de la ligne, part de lettres attachées), appliqués autour du réseau ; les formes restent les siennes. Réglée sur 5 phrases et vérifiée sur les 5 autres, puis l'inverse. Compte environ 8 minutes.":
+    'Your allure: 4 numbers measured on your sentences (slant, waviness, rise of the line, share of joined letters), applied around the network; the shapes stay its own. Fitted on 5 sentences and checked on the other 5, then the other way round. Takes about 8 minutes.',
+  'Récupéré depuis le disque :': 'Recovered from disk:', 'Phrases': 'Sentences', '← Précédente': '← Previous', 'Suivante →': 'Next →', 'Télécharger une copie': 'Download a copy',
   'Enregistré sur le disque à': 'Saved to disk at', 'Pas enregistré sur le disque : le serveur ne répond pas': 'Not saved to disk: the server does not answer',
   "10 phrases, chacune deux fois : la seconde série vient après la première, pour mesurer combien ton écriture varie d'elle-même. Écris à ton rythme, sans minuteur.":
     '10 sentences, each twice: the second round comes after the first, to measure how much your handwriting varies from itself. Write at your own pace, no timer.',

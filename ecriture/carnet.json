@@ -749,6 +749,76 @@
       "commande": "python -m ecriture.geste <nom>"
     },
     {
+      "id": "E13",
+      "date": "2026-12-27",
+      "reseau": "Tous",
+      "statut": "en place",
+      "titre": "L'allure : pente, ondulation, montée, liaisons et taille, apprises sur tes phrases",
+      "question": "Ce que l'empreinte rate (fiche E12) se règle-t-il avec quelques nombres mesurés sur tes phrases, sans toucher au réseau ?",
+      "methode": "Cinq nombres mesurés sur tes phrases et appliqués autour du réseau, groupe de lettres attachées par groupe : pente (chaque groupe penche autour de sa ligne), ondulation (il monte ou descend, en suivant un hasard doux), montée de la ligne, part de paires attachées par le réseau des liaisons (réglée pour avoir autant de levers de stylo par lettre que toi), et taille (pour l'affichage seulement). Les formes restent celles du réseau. Honnêteté : réglage sur 5 phrases, vérification sur les 5 autres, puis l'inverse ; le réseau n'est jamais noté sur une phrase qui a servi à le régler. Même règle « dans ta marge » que E12, 5 tirages par phrase.",
+      "temoin": "Le réseau avec l'empreinte seule, et avec l'écriture de base.",
+      "resultats": {
+        "colonnes": [
+          "Mesure",
+          "Ta variation",
+          "Empreinte seule",
+          "Empreinte + allure"
+        ],
+        "lignes": [
+          [
+            "Pente des jambages",
+            "4,2°",
+            "écart 7,1° (dehors)",
+            "écart 1,3° (dedans)"
+          ],
+          [
+            "Ondulation de la ligne",
+            "0,04",
+            "0,07 (dehors)",
+            "0,02 (dedans)"
+          ],
+          [
+            "Largeur d'une lettre",
+            "0,18",
+            "0,12 (dedans)",
+            "0,12 (dedans)"
+          ],
+          [
+            "Espace entre mots",
+            "0,43",
+            "0,35 (dedans)",
+            "0,26 (dedans)"
+          ],
+          [
+            "Levers de stylo par lettre",
+            "0,04",
+            "0,23 (dehors)",
+            "0,11 (dehors, moitié moins)"
+          ],
+          [
+            "Montée de la ligne",
+            "0,11°",
+            "0,25° (dehors)",
+            "0,22° (dehors)"
+          ],
+          [
+            "Espace dans un mot",
+            "0,09",
+            "0,10 (dehors)",
+            "0,11 (dehors)"
+          ],
+          [
+            "Dans ta marge",
+            "",
+            "2 sur 7",
+            "4 sur 7"
+          ]
+        ]
+      },
+      "conclusion": "Avec l'allure, le réseau passe de 2 à 4 mesures sur 7 dans la marge naturelle de Lonny, vérifiées sur des phrases jamais vues par le réglage ; l'écriture de base n'en a qu'une. La pente est la plus grande prise : les lettres seules de Lonny penchent déjà à gauche (−4,5°), mais l'empreinte de 24 nombres n'arrivait pas à l'exprimer ; un réglage à part y arrive (−6,4° contre −6,7°). Restent dehors : les levers de stylo (la moyenne est juste, 0,91 contre 0,92, mais Lonny est très constant d'une phrase à l'autre et il attache certaines paires de lettres, pas d'autres : le réseau tire ses liaisons au hasard), la montée de la ligne (elle change d'une phrase à l'autre, une valeur fixe ne la suit pas) et l'espace dans un mot. Pour aller plus loin, il faudra savoir quelles paires Lonny attache, donc découper ses phrases en lettres, puis un réseau qui écrit des phrases entières. Limites : une personne, 10 phrases ; c'est un réglage autour du réseau, comme la mise en page, pas un apprentissage du réseau lui-même.",
+      "commande": "python -m ecriture.geste <nom>"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

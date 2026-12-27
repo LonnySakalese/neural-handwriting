@@ -176,6 +176,21 @@ def mesurer(traits, texte, ligne=0.0, unite=1.0):
     return r
 
 
+def enregistrer_allure(nom, allure):
+    from ecriture.style import DOSSIER_STYLES
+    (DOSSIER_STYLES / f"{nom}.allure.json").write_text(json.dumps(allure), "utf-8")
+
+
+def allure_de(nom):
+    """L'allure réglée sur les phrases de cette écriture, ou None."""
+    from ecriture.style import DOSSIER_STYLES, NOM
+    f = DOSSIER_STYLES / f"{nom}.allure.json"
+    if nom is None or not NOM.fullmatch(str(nom)) or not f.exists():
+        return None
+    a = json.loads(f.read_text("utf-8"))
+    return {k: float(a[k]) for k in ("pente", "ondulation", "derive", "liaison", "taille") if k in a}
+
+
 def donnees(nom):
     from ecriture.style import DOSSIER_STYLES, NOM
     if not NOM.fullmatch(nom):
@@ -206,44 +221,78 @@ def seances(d):
     return sorted({cle_phrase(c)[0] for c in d["phrases"]})
 
 
-def comparer(nom, tirages=5, suivi=print, seance=None):
-    """Ta variation naturelle (essai 1 contre essai 2), puis le réseau, avec ton écriture et avec celle de base.
+def _reseau(outils, texte, style, tirages, lieur=None, allure=None):
+    """Mesures moyennes du réseau qui écrit `texte`, sur `tirages` tirages (réseau seul, soin des pages)."""
+    from ecriture.ecrire import SOIN_PAGE, ecrire
+    plume, lettres = outils
+    lignes = [mesurer(ecrire(plume, texte, style=style, soin=SOIN_PAGE, largeur=200, graine=g, lettres=lettres, controle=False,
+                             lieur=lieur, allure=allure)["traits"], texte) for g in range(tirages)]
+    return {m: _moyenne([l[m] for l in lignes]) for m in MESURES}
 
+
+def ajuster_allure(outils, style, lieur, phrases, tirages=3):
+    """Les 4 nombres de l'allure, mesurés sur `phrases` ({k: ((texte, tes mesures 1), (texte, tes mesures 2))}).
+
+    liaison : la part de paires attachées qui donne autant de levers de stylo par lettre que toi (entre tout détaché et tout attaché) ;
+    pente et montée : ce qui manque au réseau pour avoir les tiennes ; ondulation : ce qui manque, en ajoutant les hasards.
+    """
+    toi = {m: _mediane([x[1][m] for paire in phrases.values() for x in paire if x[1][m] is not None]) for m in MESURES}
+    textes = [a[0] for a, _ in phrases.values()]
+    mesure = lambda **k: {m: _mediane([v for v in (_reseau(outils, t, style, tirages, **k)[m] for t in textes) if v is not None]) for m in MESURES}
+    detache, attache = mesure(), mesure(lieur=lieur)
+    ecart = detache["releves_par_lettre"] - attache["releves_par_lettre"]
+    liaison = float(np.clip((detache["releves_par_lettre"] - toi["releves_par_lettre"]) / ecart, 0, 1)) if ecart > 0.01 else 1.0
+    base = mesure(lieur=lieur, allure={"pente": 0.0, "ondulation": 0.0, "derive": 0.0, "liaison": liaison})
+    ondulation = np.sqrt(max(0.0, toi["ondulation"] ** 2 - base["ondulation"] ** 2)) * (base["taille"] or 1.0)
+    return {"pente": toi["pente"] - base["pente"], "ondulation": float(ondulation), "derive": toi["derive"] - base["derive"],
+            "liaison": liaison, "taille": toi["taille"] / base["taille"]}   # taille : pour afficher le réseau à ta taille
+
+
+def comparer(nom, tirages=5, suivi=print, seance=1):
+    """Ta variation naturelle (essai 1 contre essai 2), puis le réseau : empreinte seule, empreinte + allure, écriture de base.
+
+    L'allure se règle sur la moitié des phrases et se vérifie sur l'autre moitié, puis on inverse : le réseau n'est jamais
+    noté sur une phrase qui a servi à le régler. L'allure gardée pour écrire est ensuite réglée sur toutes les phrases.
     Pour chaque mesure : ta variation = médiane sur les phrases de |essai 1 − essai 2| ;
     écart du réseau = médiane sur les phrases de |réseau − moyenne de tes deux essais| (moyenne de `tirages` tirages).
     Le réseau est « dans ta marge » si son écart ne dépasse pas ta variation.
     """
-    from ecriture.ecrire import SOIN_PAGE, ecrire
-    from ecriture.serveur import dernier_groupe
-    from ecriture.style import style_de
     from ecriture.groupes import PERSONNE
-    d = donnees(nom)
-    seance = seance or max(seances(d))
-    paires = mesurer_phrases(d, seance)
+    from ecriture.serveur import dernier_groupe, dernieres_liaisons
+    from ecriture.style import style_de
+    paires = mesurer_phrases(donnees(nom), seance)
     _, plume, lettres, _ = dernier_groupe()
-    styles = {"tienne": style_de(plume, nom), "base": PERSONNE}
-    reseau = {s: {} for s in styles}
-    for k, ((texte, _), _) in paires.items():
-        suivi(f"phrase {k + 1} / {len(paires)}")
-        for s, style in styles.items():
-            lignes = []
-            for g in range(tirages):
-                page = ecrire(plume, texte, style=style, soin=SOIN_PAGE, largeur=200, graine=g, lettres=lettres, controle=False, lieur=None)
-                lignes.append(mesurer(page["traits"], texte))
-            reseau[s][k] = {m: _moyenne([l[m] for l in lignes]) for m in MESURES}
+    _, lieur = dernieres_liaisons()
+    outils, tienne = (plume, lettres), style_de(plume, nom)
+    cles = list(paires)
+    moities = [cles[0::2], cles[1::2]]
+    allures, reseau = [], {s: {} for s in ("tienne", "allure", "base")}
+    for n, (regle, verifie) in enumerate((moities, moities[::-1])):
+        suivi(f"allure, moitié {n + 1} / 2")
+        allure = ajuster_allure(outils, tienne, lieur, {k: paires[k] for k in regle})
+        allures.append(allure)
+        for k in verifie:
+            suivi(f"phrase {k + 1}")
+            texte = paires[k][0][0]
+            reseau["tienne"][k] = _reseau(outils, texte, tienne, tirages)
+            reseau["allure"][k] = _reseau(outils, texte, tienne, tirages, lieur=lieur, allure=allure)
+            reseau["base"][k] = _reseau(outils, texte, PERSONNE, tirages)
+    suivi("allure, toutes les phrases")
+    finale = ajuster_allure(outils, tienne, lieur, paires)
     table = {}
     for m in MESURES:
         toi = [(a[1][m], b[1][m]) for a, b in paires.values()]
-        variation = _mediane([abs(x - y) for x, y in toi if x is not None and y is not None])
-        ligne_m = {"toi": _mediane([(x + y) / 2 for x, y in toi if x is not None and y is not None]), "variation": variation}
-        for s in styles:   # la taille, la ligne et la marge du réseau viennent de la page, pas de lui : pas comparées
+        ligne_m = {"toi": _mediane([(x + y) / 2 for x, y in toi if x is not None and y is not None]),
+                   "variation": _mediane([abs(x - y) for x, y in toi if x is not None and y is not None])}
+        for s in reseau:   # la taille, la ligne et la marge du réseau viennent de la page, pas de lui : pas comparées
             ecarts = [abs(reseau[s][k][m] - (a[1][m] + b[1][m]) / 2) for k, (a, b) in paires.items()
                       if m in FORME and reseau[s][k][m] is not None and a[1][m] is not None and b[1][m] is not None]
             ligne_m[s] = _mediane([reseau[s][k][m] for k in paires if m in FORME and reseau[s][k][m] is not None])
             ligne_m["ecart_" + s] = _mediane(ecarts)
         table[m] = ligne_m
-    return {"phrases": {k: {"texte": a[0], "essais": [a[1], b[1]], "reseau": {s: reseau[s][k] for s in styles}}
-                        for k, (a, b) in paires.items()}, "table": table, "tirages": tirages, "seance": seance}
+    return {"phrases": {k: {"texte": a[0], "essais": [a[1], b[1]], "reseau": {s: reseau[s][k] for s in reseau}}
+                        for k, (a, b) in paires.items()}, "table": table, "tirages": tirages, "seance": seance,
+            "allure": finale, "allures_moities": allures}
 
 
 def _moyenne(v):
@@ -259,8 +308,10 @@ if __name__ == "__main__":
     from ecriture.style import DOSSIER_STYLES
     nom = sys.argv[1] if len(sys.argv) > 1 else "moi"
     res = comparer(nom)
+    enregistrer_allure(nom, res["allure"])
     (DOSSIER_STYLES / f"{nom}.mesures.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), "utf-8")
-    print(f"{'mesure':20s} {'toi':>8s} {'ta var.':>8s} {'réseau(t)':>10s} {'écart':>7s} {'réseau(b)':>10s} {'écart':>7s}")
+    print("allure :", {k: round(v, 3) for k, v in res["allure"].items()}, "| moitiés :", [{k: round(v, 2) for k, v in a.items()} for a in res["allures_moities"]])
+    f = lambda x: "—" if x is None else f"{x:.2f}"
+    print(f"{'mesure':20s} {'toi':>7s} {'ta var.':>7s} " + " ".join(f"{s:>9s} {'écart':>6s}" for s in ("empreinte", "+allure", "base")))
     for m, l in res["table"].items():
-        f = lambda x: "—" if x is None else f"{x:.2f}"
-        print(f"{m:20s} {f(l['toi']):>8s} {f(l['variation']):>8s} {f(l['tienne']):>10s} {f(l['ecart_tienne']):>7s} {f(l['base']):>10s} {f(l['ecart_base']):>7s}")
+        print(f"{m:20s} {f(l['toi']):>7s} {f(l['variation']):>7s} " + " ".join(f"{f(l[s]):>9s} {f(l['ecart_' + s]):>6s}" for s in ("tienne", "allure", "base")))

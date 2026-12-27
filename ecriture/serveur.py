@@ -18,7 +18,7 @@ from ecriture.groupes import DOSSIER, MAJUSCULES
 from ecriture.liaisons import JOURNAL, MOTS as MOTS_LIES
 from ecriture.reseau import Stylo
 from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
-from ecriture.geste import MESURES as MESURES_GESTE, comparer as comparer_geste, mesurer as mesurer_geste
+from ecriture.geste import MESURES as MESURES_GESTE, allure_de, comparer as comparer_geste, enregistrer_allure, mesurer as mesurer_geste
 from ecriture.style import DOSSIER_STYLES, NOM as NOM_ECRITURE, _traits, apprendre_ecriture, ecritures, enregistrer, exemples_depuis, sauver_donnees, style_de
 
 PORT = 8766
@@ -213,8 +213,9 @@ class Serveur(BaseHTTPRequestHandler):
             return self._repondre(400, {"erreur": "demande illisible"})
         with self.verrou:
             lieur = self.lieur if reglages.pop("attache") else None
-            style = style_de(self.stylo, reglages.pop("ecriture"))
-            page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, style=style, **reglages)
+            ecriture = reglages.pop("ecriture")
+            style, allure = style_de(self.stylo, ecriture), allure_de(ecriture)   # l'allure : réglée sur tes phrases (geste.py)
+            page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, style=style, allure=allure, **reglages)
         self._repondre(200, page)
 
     def _lire_json(self, limite):
@@ -247,6 +248,7 @@ class Serveur(BaseHTTPRequestHandler):
         def travail():
             try:
                 res = comparer_geste(nom, suivi=lambda t: etat.update(etape=t))
+                enregistrer_allure(nom, res["allure"])
                 (DOSSIER_STYLES / f"{nom}.mesures.json").write_text(json.dumps(res, ensure_ascii=False), "utf-8")
                 etat.update(etat="fini", etape="")
             except Exception as e:  # noqa: BLE001 — la page doit savoir que ça a raté

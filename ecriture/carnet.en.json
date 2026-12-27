@@ -285,6 +285,25 @@
       "commande": "python -m ecriture.geste <nom>"
     },
     {
+      "id": "E13", "date": "2026-12-27", "reseau": "All", "statut": "en place",
+      "titre": "The allure: slant, waviness, rise, joins and size, learned from your sentences",
+      "question": "Can what the fingerprint misses (sheet E12) be set with a few numbers measured on your sentences, without touching the network?",
+      "methode": "Five numbers measured on your sentences and applied around the network, one group of joined letters at a time: slant (each group leans around its line), waviness (it moves up or down, following a gentle random walk), rise of the line, share of pairs joined by the joining network (set so there are as many pen lifts per letter as yours), and size (for display only). The shapes stay the network's. Honesty: fitted on 5 sentences, checked on the other 5, then the other way round; the network is never scored on a sentence used to fit it. Same \"within your margin\" rule as E12, 5 samples per sentence.",
+      "temoin": "The network with the fingerprint alone, and with the default handwriting.",
+      "resultats": {"colonnes": ["Measure", "Your variation", "Fingerprint alone", "Fingerprint + allure"], "lignes": [
+        ["Slant of the downstrokes", "4.2°", "gap 7.1° (outside)", "gap 1.3° (inside)"],
+        ["Waviness of the line", "0.04", "0.07 (outside)", "0.02 (inside)"],
+        ["Letter width", "0.18", "0.12 (inside)", "0.12 (inside)"],
+        ["Gap between words", "0.43", "0.35 (inside)", "0.26 (inside)"],
+        ["Pen lifts per letter", "0.04", "0.23 (outside)", "0.11 (outside, half as much)"],
+        ["Rise of the line", "0.11°", "0.25° (outside)", "0.22° (outside)"],
+        ["Gap within a word", "0.09", "0.10 (outside)", "0.11 (outside)"],
+        ["Within your margin", "", "2 out of 7", "4 out of 7"]
+      ]},
+      "conclusion": "With the allure, the network goes from 2 to 4 measures out of 7 within Lonny's natural margin, checked on sentences never seen by the fitting; the default handwriting has only one. Slant is the biggest gain: Lonny's single letters already lean left (−4.5°), but the 24-number fingerprint could not express it; a separate setting does (−6.4° against −6.7°). Still outside: pen lifts (the mean is right, 0.91 against 0.92, but Lonny is very consistent from one sentence to the next and joins some letter pairs and not others, while the network draws its joins at random), the rise of the line (it changes from one sentence to the next, a fixed value cannot follow it) and the gap within a word. Going further needs to know which pairs Lonny joins, so cutting his sentences into letters, then a network that writes whole sentences. Limits: one person, 10 sentences; this is a setting around the network, like the layout, not learning in the network itself.",
+      "commande": "python -m ecriture.geste <nom>"
+    },
+    {
       "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
       "titre": "Stage 1: the baseline that plays without drawing",
       "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",

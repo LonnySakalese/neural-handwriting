@@ -357,19 +357,23 @@ def ajuster(chemin, y1):
     return chemin + np.c_[np.zeros(len(chemin)), np.linspace(0, y1 - chemin[-1, 1], len(chemin))]
 
 
-def lier(stylo, lettres, soin=SOIN, graine=None):
+def lier(stylo, lettres, soin=SOIN, graine=None, part=1.0):
     """Attache les lettres d'un mot. `lettres` : [(caractère de base, ses traits)], chacune dans son propre repère.
 
     Renvoie les groupes de lettres liées, chacun étant une liste de traits. Le corps d'une lettre est son premier trait.
     """
-    return [[g["corps"], *g["reste"]] for g in attacher(stylo, lettres, soin, graine)]  # les accents, une fois le mot écrit
+    return [[g["corps"], *g["reste"]] for g in attacher(stylo, lettres, soin, graine, part=part)]  # les accents, une fois le mot écrit
 
 
-def attacher(stylo, lettres, soin=SOIN, graine=None, controle=True):
-    """Comme `lier`, avec en plus les `liens` de chaque groupe : (premier point, dernier point) dans son corps."""
+def attacher(stylo, lettres, soin=SOIN, graine=None, controle=True, part=1.0):
+    """Comme `lier`, avec en plus les `liens` de chaque groupe : (premier point, dernier point) dans son corps.
+
+    `part` : la part des paires qui s'attachent, tirée au hasard (1 = toutes celles que le réseau sait lier).
+    """
     paires = stylo.plans["paires"]
-    liees = [a + b in paires and len(ta[0]) > 2 and len(tb[0]) > 3 for (a, ta), (b, tb) in zip(lettres[:-1], lettres[1:])]
     corps, demandes, r = [t[0] for _, t in lettres], [], np.random.default_rng(graine)
+    liees = [a + b in paires and len(ta[0]) > 2 and len(tb[0]) > 3 and (part >= 1 or r.random() < part)
+             for (a, ta), (b, tb) in zip(lettres[:-1], lettres[1:])]
     for i in np.flatnonzero(liees):
         q, corps[i], corps[i + 1] = demander(stylo.plans, lettres[i][0], corps[i], lettres[i + 1][0], corps[i + 1], r)
         demandes.append(q)

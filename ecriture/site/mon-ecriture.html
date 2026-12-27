@@ -74,18 +74,19 @@
     <div class="barre-avance" style="max-width:none"><i id="avance-phrases"></i></div>
     <div class="rangee"><span>Ta main</span><canvas id="main-phrase" aria-label="Ta phrase"></canvas></div>
     <p class="aide" id="etat-phrase" style="margin:8px 0 0"></p>
+    <div class="rangee"><span id="titre-tienne">Le réseau, avec ton écriture</span><canvas id="reseau-tien"></canvas></div>
+    <div class="rangee"><span>Le réseau, avec l'écriture de base</span><canvas id="reseau-base"></canvas></div>
     <div class="rangee"><span>Mesures, pendant que tu écris</span>
       <table class="donnees serre" id="direct"><thead><tr><th>Mesure</th><th class="num">Cet essai</th><th class="num">L'autre essai</th><th class="num">Écart</th></tr></thead><tbody></tbody></table>
     </div>
-    <div class="rangee"><span id="titre-tienne">Le réseau, avec ton écriture</span><canvas id="reseau-tien"></canvas></div>
-    <div class="rangee"><span>Le réseau, avec l'écriture de base</span><canvas id="reseau-base"></canvas></div>
   </section>
 
   <section class="carte panneau comparer">
     <h2 style="margin:0 0 6px">Toi contre le réseau</h2>
     <p class="aide" style="margin:0 0 10px">Ta variation naturelle : de combien tes deux essais d'une même phrase diffèrent (médiane sur les 10 phrases). Le réseau écrit les mêmes phrases 5 fois ; il est dans ta marge si son écart avec toi ne dépasse pas ta propre variation. Le réseau n'a pas d'horloge : le temps se compare seulement entre tes essais.</p>
+    <p class="aide" style="margin:0 0 10px">Ton allure : 4 nombres mesurés sur tes phrases (pente, ondulation, montée de la ligne, part de lettres attachées), appliqués autour du réseau ; les formes restent les siennes. Réglée sur 5 phrases et vérifiée sur les 5 autres, puis l'inverse. Compte environ 8 minutes.</p>
     <div class="ligne-outils"><button type="button" class="bouton plein" id="lancer-comparaison">Mesurer le réseau</button><span class="aide" id="etat-comparaison"></span></div>
-    <table class="donnees serre" id="comparaison" style="margin-top:12px"><thead><tr><th>Mesure</th><th class="num">Toi</th><th class="num">Ta variation</th><th class="num">Réseau, ton écriture</th><th class="num">Écart</th><th class="num">Réseau, écriture de base</th><th class="num">Écart</th></tr></thead><tbody></tbody></table>
+    <table class="donnees serre" id="comparaison" style="margin-top:12px"><thead><tr><th>Mesure</th><th class="num">Toi</th><th class="num">Ta variation</th><th class="num">Ton empreinte seule</th><th class="num">Écart</th><th class="num">Empreinte + allure</th><th class="num">Écart</th><th class="num">Écriture de base</th><th class="num">Écart</th></tr></thead><tbody></tbody></table>
   </section>
 </main>
 <script src="/langue.js"></script>
@@ -217,7 +218,7 @@ const cleDe = (k, fois, seance = etat.phrases.seance) => (seance > 1 ? `s${seanc
 const clePhrase = () => cleDe(...ordrePhrases[etat.phrases.i]);
 const textePhrase = () => PHRASES[ordrePhrases[etat.phrases.i][0]];
 const ecritPhrase = () => etat.phrases.ecrits[clePhrase()] || (etat.phrases.ecrits[clePhrase()] = { texte: textePhrase(), traits: [] });
-let traitPhrase = null, graine = hasard(), connues = [];
+let traitPhrase = null, graine = hasard(), connues = [], allureCourante = null;
 
 /* Sauvegarde sur le disque (ecriture/modeles/styles/<nom>.donnees.json), un peu après chaque trait. */
 let minuterieDisque = 0;
@@ -272,7 +273,7 @@ function dessinerReseau(id, page, e) {
   ctx.lineWidth = 3 / e;
   for (const t of page.traits) { ctx.beginPath(); ctx.moveTo(...t[0]); t.forEach(p => ctx.lineTo(...p)); if (t.length === 1) ctx.lineTo(t[0][0] + .01, t[0][1]); ctx.stroke(); }
   ctx.restore();
-  if (e < UNITE) { ctx.fillStyle = '#8a8478'; ctx.font = '12px sans-serif'; ctx.fillText(LANGUE === 'en' ? 'scaled down to fit' : 'réduit pour tenir', 8, 18); }
+  if (e < voulueGlobale - 1e-6) { ctx.fillStyle = '#8a8478'; ctx.font = '12px sans-serif'; ctx.fillText(LANGUE === 'en' ? 'scaled down to fit' : 'réduit pour tenir', 8, 18); }
 }
 async function reseauEcrit() {
   const texte = textePhrase(), nom = etat.nom;
@@ -280,10 +281,12 @@ async function reseauEcrit() {
   const avecTienne = connues.includes(nom);
   $('titre-tienne').textContent = avecTienne ? 'Le réseau, avec ton écriture' : 'Le réseau, avec ton écriture (pas encore apprise)';
   $('etat-phrase').textContent = 'Le réseau écrit…';
-  const demande = ecriture => envoyer({ texte, ecriture, soin: .9, controle: false, attache: false, largeur: 200, graine }).then(r => r.json());
+  const demande = ecriture => envoyer({ texte, ecriture, soin: .9, controle: false, attache: !!ecriture, largeur: 200, graine }).then(r => r.json());   // ton écriture : avec ton allure et tes liaisons
   const [tienne, base] = await Promise.all([avecTienne ? demande(nom) : null, demande(null)]);
-  // une seule échelle pour les deux : celle de ta main, sauf si la phrase ne tient pas
-  const e = Math.min(UNITE, ($('reseau-base').clientWidth - 2 * PH.marge) / Math.max(...[tienne, base].filter(Boolean).map(largeur), 1e-6));
+  // une seule échelle pour les deux : ta taille d'écriture (mesurée sur tes phrases), sauf si la phrase ne tient pas
+  const voulue = UNITE * (avecTienne && allureCourante?.taille ? allureCourante.taille : 1);
+  const e = Math.min(voulue, ($('reseau-base').clientWidth - 2 * PH.marge) / Math.max(...[tienne, base].filter(Boolean).map(largeur), 1e-6));
+  voulueGlobale = voulue;
   dessinerReseau('reseau-tien', tienne, e); dessinerReseau('reseau-base', base, e);
   const ignores = [...new Set([...(tienne?.ignores || []), ...(base.ignores || [])])];
   $('etat-phrase').textContent = 'Réseau seul, sans contrôleur, soin 0,9. ' + (ignores.length ? 'Pas encore appris : ' + ignores.join(' ') : '');
@@ -312,13 +315,17 @@ function mesurerEnDirect() {
       : `<tr><td colspan="4" class="aide">Écris la phrase : les mesures apparaissent après chaque trait.</td></tr>`;
   }, 250);
 }
+let voulueGlobale = 0;
 function montrerComparaison(c) {
   if (!c?.table) return;
+  allureCourante = c.allure || null;
   $('comparaison').tBodies[0].innerHTML = Object.entries(c.table).map(([m, l]) => {
     const marque = e => e == null || l.variation == null ? '' : e <= l.variation ? ' style="color:#1d7a3a;font-weight:600"' : ' style="color:#b3261e"';
-    return `<tr><td>${libelle(m)}</td><td class="num">${fmt(l.toi, m)}</td><td class="num">${fmt(l.variation, m)}</td><td class="num">${fmt(l.tienne, m)}</td><td class="num"${marque(l.ecart_tienne)}>${fmt(l.ecart_tienne, m)}</td><td class="num">${fmt(l.base, m)}</td><td class="num"${marque(l.ecart_base)}>${fmt(l.ecart_base, m)}</td></tr>`;
+    return `<tr><td>${libelle(m)}</td><td class="num">${fmt(l.toi, m)}</td><td class="num">${fmt(l.variation, m)}</td><td class="num">${fmt(l.tienne, m)}</td><td class="num"${marque(l.ecart_tienne)}>${fmt(l.ecart_tienne, m)}</td><td class="num">${fmt(l.allure, m)}</td><td class="num"${marque(l.ecart_allure)}>${fmt(l.ecart_allure, m)}</td><td class="num">${fmt(l.base, m)}</td><td class="num"${marque(l.ecart_base)}>${fmt(l.ecart_base, m)}</td></tr>`;
   }).join('');
-  $('etat-comparaison').innerHTML = `<span>Séance</span> ${c.seance} · <span>vert = dans ta marge, rouge = en dehors</span>`;
+  const a = c.allure, f1 = v => v.toFixed(2).replace('.', LANGUE === 'en' ? '.' : ',');
+  $('etat-comparaison').innerHTML = `<span>Séance</span> ${c.seance} · <span>vert = dans ta marge, rouge = en dehors</span>`
+    + (a ? `<br><span>Ton allure :</span> <span>pente</span> ${f1(a.pente)}°, <span>ondulation</span> ${f1(a.ondulation)}, <span>montée</span> ${f1(a.derive)}°, <span>liaisons</span> ${Math.round(a.liaison * 100)} %` : '');
 }
 $('lancer-comparaison').onclick = async () => {
   const r = await fetch('/mon-ecriture/comparer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: etat.nom || 'moi' }) });
