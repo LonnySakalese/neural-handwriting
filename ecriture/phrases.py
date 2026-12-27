@@ -80,17 +80,21 @@ class Phrases(nn.Module):
         super().__init__()
         self.alphabet, self.personnes = alphabet, personnes
         self.index = {c: i + 1 for i, c in enumerate(alphabet)}   # 0 : fin du texte ou caractère inconnu
-        self.car = nn.Embedding(len(alphabet) + 1, D_CAR)
+        self.index[" "] = len(alphabet) + 1                          # l'espace : le mot se termine
+        self.car = nn.Embedding(len(alphabet) + 2, D_CAR)
         self.style = nn.Embedding(len(personnes), D_STYLE)
         nn.init.normal_(self.style.weight, 0, 0.1)
-        self.lstm = nn.LSTM(3 + 2 * D_CAR + D_STYLE, D_H, COUCHES, batch_first=True)
+        self.lstm = nn.LSTM(4 + 2 * D_CAR + D_STYLE, D_H, COUCHES, batch_first=True)
         self.sortie = nn.Linear(D_H, 6 * NB_G + 2)   # mélange de gaussiennes, lever du stylo, passer à la lettre suivante
 
     def codes(self, texte):
-        return [self.index.get(c, 0) for c in texte]
+        return [self.index[" "] if c.isspace() else self.index.get(c, 0) for c in texte]
 
-    def entrees(self, x, cour, suiv, style, etat=None):
-        e = torch.cat([x, self.car(cour), self.car(suiv), style.unsqueeze(1).expand(-1, x.shape[1], -1)], -1)
+    def entrees(self, x, cour, suiv, depuis, style, etat=None):
+        """Entrée d'un pas : mouvement d'avant, lettre en cours, caractère suivant (espace compris), depuis combien de
+        points la lettre en cours a commencé (pour ne pas l'écrire deux fois), empreinte de la personne."""
+        e = torch.cat([x, self.car(cour), self.car(suiv), depuis.unsqueeze(-1),
+                       style.unsqueeze(1).expand(-1, x.shape[1], -1)], -1)
         h, etat = self.lstm(e, etat)
         return self.sortie(h), etat
 
@@ -102,8 +106,8 @@ class Phrases(nn.Module):
 
     def perte(self, lot):
         """Perte moyenne par point : vraisemblance du mouvement + lever + « lettre suivante » (masque sur le remplissage)."""
-        x, cible, cour, suiv, avance, style, masque = lot
-        s, _ = self.entrees(x, cour, suiv, self.style(style))
+        x, cible, cour, suiv, depuis, avance, style, masque = lot
+        s, _ = self.entrees(x, cour, suiv, depuis, self.style(style))
         lpi, mx, my, lsx, lsy, rho, lev, av = self.melange(s)
         dx, dy = (cible[..., :1] - mx) / lsx.exp(), (cible[..., 1:2] - my) / lsy.exp()
         z = dx ** 2 + dy ** 2 - 2 * rho * dx * dy
@@ -119,19 +123,22 @@ def mettre_en_lot(modele, phrases, qui_index):
     n = max(len(p) for _, _, p, _ in phrases)
     B = len(phrases)
     x, cible = np.zeros((B, n, 3), np.float32), np.zeros((B, n, 3), np.float32)
-    cour, suiv, avance, masque = (np.zeros((B, n), np.int64), np.zeros((B, n), np.int64),
-                                  np.zeros((B, n), np.float32), np.zeros((B, n), np.float32))
+    cour, suiv = np.zeros((B, n), np.int64), np.zeros((B, n), np.int64)
+    depuis, avance, masque = np.zeros((B, n), np.float32), np.zeros((B, n), np.float32), np.zeros((B, n), np.float32)
     for b, (texte, _, p, k) in enumerate(phrases):
         codes = modele.codes(texte) + [0]
         L = len(p)
         p = p * ECHELLE
         cible[b, :L], x[b, 1:L], masque[b, :L] = p, p[:-1], 1
         cour[b, :L] = [codes[i] for i in k]
-        suiv[b, :L] = [codes[next((j for j in range(i + 1, len(texte)) if not texte[j].isspace()), len(texte))] for i in k]
+        suiv[b, :L] = [codes[i + 1] for i in k]
+        change = np.r_[True, k[1:] != k[:-1]]
+        debut = np.maximum.accumulate(np.where(change, np.arange(L), 0))
+        depuis[b, :L] = np.minimum(np.arange(L) - debut, 60) / 20
         avance[b, :L - 1] = k[1:] != k[:-1]
         avance[b, L - 1] = 1   # après le dernier point : le texte est fini
     style = np.array([qui_index[q] for _, q, _, _ in phrases])
-    return tuple(torch.from_numpy(a) for a in (x, cible, cour, suiv, avance, style, masque))
+    return tuple(torch.from_numpy(a) for a in (x, cible, cour, suiv, depuis, avance, style, masque))
 
 
 def lots(phrases, r):
@@ -152,8 +159,8 @@ def ecrire(modele, texte, style, soin=1.0, graine=0, par_lettre=80):
     x, etat, k, depuis, pos, traits, trait = torch.zeros(1, 1, 3), None, 0, 0, np.zeros(2), [], []
     while k < len(places) and len(trait) + sum(map(len, traits)) < par_lettre * len(places):
         i = places[k]
-        j = next((m for m in range(i + 1, len(texte)) if not texte[m].isspace()), len(texte))
-        s, etat = modele.entrees(x, torch.tensor([[codes[i]]]), torch.tensor([[codes[j]]]), style, etat)
+        s, etat = modele.entrees(x, torch.tensor([[codes[i]]]), torch.tensor([[codes[i + 1]]]),
+                                 torch.tensor([[min(depuis, 60) / 20]]), style, etat)
         lpi, mx, my, lsx, lsy, rho, lev, av = (v[0, 0] for v in modele.melange(s, soin))
         m = torch.multinomial(lpi.exp(), 1, generator=g).item()
         a, b = torch.randn(2, generator=g)

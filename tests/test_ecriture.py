@@ -565,7 +565,9 @@ def test_reseau_de_phrases_suit_le_texte():
     torch.manual_seed(0)
     modele = Phrases(list("abc"), [10, 12])
     lot = mettre_en_lot(modele, [("ab c", 10, p, k), ("ab c", 12, p, k)], {10: 0, 12: 1})
-    assert lot[4][0].tolist() == [0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1]     # passer à la lettre suivante
+    assert lot[5][0].tolist() == [0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1]     # passer à la lettre suivante
+    assert lot[3][0, 3].item() == modele.index[" "]                         # après le b vient une espace : le mot finit
+    assert np.allclose(lot[4][0, :4], [0, 0.05, 0.1, 0])                     # depuis quand la lettre en cours a commencé
     opt = torch.optim.Adam(modele.parameters(), 1e-2)
     avant = modele.perte(lot)[0].item()
     for _ in range(20):
