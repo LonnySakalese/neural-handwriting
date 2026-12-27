@@ -10,6 +10,7 @@ Entraînement avec PyTorch (sur le processeur, une nuit) ; la partie lettre par 
 
     python -m ecriture.phrases essai            # quelques minutes, pour vérifier que tout marche
     python -m ecriture.phrases entrainer        # la nuit ; reprend là où il s'était arrêté ; Ctrl+C sauve
+    python -m ecriture.phrases entrainer 4      # sur 4 cœurs seulement : plus lent, le PC reste utilisable
     python -m ecriture.phrases ecrire "Bonjour" # une phrase, avec l'empreinte d'une personne d'entraînement
 """
 import json
@@ -26,7 +27,6 @@ from ecriture.decoupe import phrase_brush
 DOSSIER = Path(__file__).parent
 CACHE = DOSSIER / "brush" / "phrases.npz"
 MODELE = DOSSIER / "modeles" / "phrases.pt"
-SUIVI = DOSSIER / "modeles" / "phrases_suivi.json"
 
 D_H, COUCHES, D_CAR, D_STYLE, NB_G = 256, 3, 32, 32, 20
 LOT, MAX_POINTS, SAUT_MAX = 32, 600, 15.0
@@ -210,7 +210,7 @@ def entrainer(epoques=50, minutes=None, chemin=MODELE, sur=None, pas_eval=None):
         torch.save({"alphabet": modele.alphabet, "personnes": modele.personnes, "poids": modele.state_dict(),
                     "opt": opt.state_dict(), "epoque": epoque, "suivi": suivi}, str(chemin) + ".tmp")
         Path(str(chemin) + ".tmp").replace(chemin)
-        SUIVI.write_text(json.dumps(suivi), "utf-8")
+        Path(str(chemin).replace(".pt", "_suivi.json")).write_text(json.dumps(suivi), "utf-8")
 
     def verifier():
         modele.eval()
@@ -219,6 +219,9 @@ def entrainer(epoques=50, minutes=None, chemin=MODELE, sur=None, pas_eval=None):
         modele.train()
         return v
 
+    if sys.platform == "win32":   # le PC ne se met pas en veille tant que l'entraînement tourne (revient tout seul après)
+        import ctypes
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
     debut = time.time()
     print(f"{len(appr)} phrases d'apprentissage, {len(verif)} de vérification, {len(personnes)} personnes ; "
           f"{len(appr) // LOT} lots par époque", flush=True)
@@ -257,6 +260,8 @@ if __name__ == "__main__":
         chemin.unlink(missing_ok=True)
         entrainer(epoques=1, minutes=5, chemin=chemin, sur=1500, pas_eval=10)
     elif commande == "entrainer":
+        if len(sys.argv) > 2:
+            torch.set_num_threads(int(sys.argv[2]))
         entrainer()
     elif commande == "ecrire":
         modele, _ = charger_modele()
