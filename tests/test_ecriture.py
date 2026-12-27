@@ -479,3 +479,24 @@ def test_style_d_une_ecriture_inconnue_ou_piegee():
     with pytest.raises(ValueError):
         lire_demande({"texte": "a", "ecriture": "../x"})
     assert lire_demande({"texte": "a", "ecriture": "moi"})["ecriture"] == "moi"
+
+
+def test_mesures_du_geste_d_une_phrase():
+    """Deux mots écrits à la main (en pixels, avec l'heure) : espaces, relevés, temps et pente se mesurent."""
+    from ecriture.geste import mesurer
+    t0, u = 1.7e12, 30.0
+
+    def boucle(x0, t):   # une lettre ronde posée sur la ligne (y = 100), haute d'un guide, penchée à droite
+        a = np.linspace(0, 2 * np.pi, 40)
+        return [[x0 + 8 * np.cos(v) + 6 * np.sin(v) + 6, 100 - u / 2 - (u / 2) * np.sin(v), t + 10 * i, .5] for i, v in enumerate(a)]
+    traits = [boucle(0, t0), boucle(25, t0 + 700), boucle(90, t0 + 1400), boucle(115, t0 + 2100)]
+    r = mesurer(traits, "oo oo", ligne=100, unite=u)
+    assert r["releves_par_lettre"] == pytest.approx(3 / 4)
+    assert r["releve"] == pytest.approx(310)
+    assert r["duree"] == pytest.approx(2.49, abs=0.01)
+    assert r["espace_mots"] > 3 * r["espace_lettres"]
+    assert abs(r["ligne"]) < 0.1 and r["taille"] == pytest.approx(1, abs=0.15)
+    # sans l'heure réelle (premiers enregistrements) : pas de relevés ni de durée, le reste oui
+    vieux = [[[x, y, t - t0, p] for x, y, t, p in tr] for tr in traits]
+    r2 = mesurer(vieux, "oo oo", ligne=100, unite=u)
+    assert r2["releve"] is None and r2["duree"] is None and r2["duree_trait"] == pytest.approx(390)

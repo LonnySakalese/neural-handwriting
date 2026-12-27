@@ -268,6 +268,23 @@
       "commande": "python -m ecriture.style --verifier"
     },
     {
+      "id": "E12", "date": "2026-12-27", "reseau": "All", "statut": "diagnostic",
+      "titre": "The gesture of a real sentence: your natural variation, and the network inside or outside it",
+      "question": "A handwriting cannot be copied exactly: the same person never writes the same sentence the same way twice. Does the network at least stay within that natural margin?",
+      "methode": "10 sentences written twice on a tablet (the second round after the first), each point with its time. Measures (ecriture/geste.py): position (height on the line, waviness, rise), time (duration of strokes and pen lifts, speed, jolts), pen lifts per letter, slant of the downstrokes, letter width, gaps between pieces of a word and between words (the largest gaps, as many as spaces in the text). Your variation: median over the sentences of the gap between your two tries. The network writes each sentence 5 times, alone, letters detached; it is within your margin if its gap with the mean of your two tries does not exceed your variation.",
+      "temoin": "The same network with the default handwriting (the imitated person).",
+      "resultats": {"colonnes": ["Measure", "You", "Your variation", "Network, your fingerprint", "Network, default handwriting"], "lignes": [
+        ["Letter width (sizes)", "1.71", "0.18", "1.61 (gap 0.12, inside)", "1.47 (gap 0.26, outside)"],
+        ["Gap between words (sizes)", "1.49", "0.43", "1.20 (gap 0.35, inside)", "1.27 (gap 0.25, inside)"],
+        ["Gap within a word (sizes)", "0.25", "0.09", "0.30 (gap 0.10, just outside)", "0.32 (gap 0.11)"],
+        ["Waviness of the line (sizes)", "0.16", "0.04", "0.07 (gap 0.07, outside)", "0.08 (gap 0.07)"],
+        ["Slant of the downstrokes", "−6.7°", "4.2°", "0.4° (gap 7.1°, outside)", "0.1° (gap 7.2°)"],
+        ["Pen lifts per letter", "0.92", "0.04", "1.12 (gap 0.23, outside)", "1.12 (gap 0.23)"]
+      ]},
+      "conclusion": "What the 24-number fingerprint catches: letter width (within the margin, while the default handwriting falls outside). What it misses: slant (you lean left by 6.7°, the network stays upright), the waviness of the line (the network is twice too regular) and pen lifts (the network writes letter by letter, you often join). These three only show in a real sentence, never in single letters: this is Lonny's remark (handwriting changes with every word, with the neighbouring letters and the speed), confirmed by the measure. Limits: one person, one session; a bug in the page lost the pen-lift durations of this session (fixed: each point now keeps its real time); the network has no clock, so time is only compared between your tries.",
+      "commande": "python -m ecriture.geste <nom>"
+    },
+    {
       "id": "M1", "date": "2026-12-26", "reseau": "Gomoku", "statut": "confirme",
       "titre": "Stage 1: the baseline that plays without drawing",
       "question": "What level does a network reach when it plays at first glance, without drawing, by imitating the engine? This is the reference for every following stage.",

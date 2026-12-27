@@ -684,6 +684,71 @@
       "commande": "python -m ecriture.style --verifier"
     },
     {
+      "id": "E12",
+      "date": "2026-12-27",
+      "reseau": "Tous",
+      "statut": "diagnostic",
+      "titre": "Le geste d'une vraie phrase : ta variation naturelle, et le réseau dedans ou dehors",
+      "question": "Une écriture ne se recopie pas à l'identique : la même personne n'écrit jamais deux fois la même phrase pareil. Le réseau reste-t-il au moins dans cette marge naturelle ?",
+      "methode": "10 phrases écrites deux fois à la tablette (la seconde série après la première), chaque point avec son heure. Mesures (ecriture/geste.py) : position (hauteur sur la ligne, ondulation, montée), temps (durée des traits et des relevés, vitesse, à-coups), relevés par lettre, pente des jambages, largeur des lettres, espaces entre morceaux d'un mot et entre mots (les plus grands trous, autant que d'espaces dans le texte). Ta variation : médiane sur les phrases de l'écart entre tes deux essais. Le réseau écrit chaque phrase 5 fois, seul, lettres détachées ; il est dans ta marge si son écart avec la moyenne de tes deux essais ne dépasse pas ta variation.",
+      "temoin": "Le même réseau avec l'écriture de base (la personne imitée).",
+      "resultats": {
+        "colonnes": [
+          "Mesure",
+          "Toi",
+          "Ta variation",
+          "Réseau, ton empreinte",
+          "Réseau, écriture de base"
+        ],
+        "lignes": [
+          [
+            "Largeur d'une lettre (tailles)",
+            "1,71",
+            "0,18",
+            "1,61 (écart 0,12, dedans)",
+            "1,47 (écart 0,26, dehors)"
+          ],
+          [
+            "Espace entre mots (tailles)",
+            "1,49",
+            "0,43",
+            "1,20 (écart 0,35, dedans)",
+            "1,27 (écart 0,25, dedans)"
+          ],
+          [
+            "Espace dans un mot (tailles)",
+            "0,25",
+            "0,09",
+            "0,30 (écart 0,10, juste dehors)",
+            "0,32 (écart 0,11)"
+          ],
+          [
+            "Ondulation de la ligne (tailles)",
+            "0,16",
+            "0,04",
+            "0,07 (écart 0,07, dehors)",
+            "0,08 (écart 0,07)"
+          ],
+          [
+            "Pente des jambages",
+            "−6,7°",
+            "4,2°",
+            "0,4° (écart 7,1°, dehors)",
+            "0,1° (écart 7,2°)"
+          ],
+          [
+            "Levers de stylo par lettre",
+            "0,92",
+            "0,04",
+            "1,12 (écart 0,23, dehors)",
+            "1,12 (écart 0,23)"
+          ]
+        ]
+      },
+      "conclusion": "Ce que l'empreinte de 24 nombres attrape : la largeur des lettres (dans la marge, alors que l'écriture de base en sort). Ce qu'elle n'attrape pas : la pente (tu penches à gauche de 6,7°, le réseau reste droit), l'ondulation de la ligne (le réseau est deux fois trop régulier) et les levers de stylo (le réseau écrit lettre par lettre, toi tu attaches souvent). Ces trois-là ne se voient que dans une vraie phrase, jamais dans des lettres seules : c'est la remarque de Lonny (l'écriture change à chaque mot, selon les lettres voisines et la vitesse), confirmée par la mesure. Limites : une seule personne, une seule séance ; un défaut de la page a perdu les durées des relevés de cette séance (corrigé : chaque point garde maintenant son heure réelle) ; le réseau n'a pas d'horloge, donc le temps se compare seulement entre tes essais.",
+      "commande": "python -m ecriture.geste <nom>"
+    },
+    {
       "id": "M1",
       "date": "2026-12-26",
       "reseau": "Morpion",

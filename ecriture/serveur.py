@@ -18,7 +18,8 @@ from ecriture.groupes import DOSSIER, MAJUSCULES
 from ecriture.liaisons import JOURNAL, MOTS as MOTS_LIES
 from ecriture.reseau import Stylo
 from ecriture.signes import ACCENTS, ACCENTUEES, decomposer
-from ecriture.style import NOM as NOM_ECRITURE, apprendre_ecriture, ecritures, enregistrer, exemples_depuis, sauver_donnees, style_de
+from ecriture.geste import MESURES as MESURES_GESTE, comparer as comparer_geste, mesurer as mesurer_geste
+from ecriture.style import DOSSIER_STYLES, NOM as NOM_ECRITURE, _traits, apprendre_ecriture, ecritures, enregistrer, exemples_depuis, sauver_donnees, style_de
 
 PORT = 8766
 SITE = Path(__file__).with_name("site")
@@ -98,7 +99,8 @@ def lire_demande(d):
 class Serveur(BaseHTTPRequestHandler):
     groupe, stylo, lettres, notes, parametres = 0, None, "", {"seul": {}, "controle": {}}, 0
     liaisons, lieur = 0, None
-    apprentissage = {"etat": "aucun"}  # l'écriture personnelle en cours d'apprentissage (page Ton écriture)
+    apprentissage = {"etat": "aucun"}
+    comparaison = {"etat": "aucun"}    # le réseau mesuré contre tes phrases (geste.comparer), à part  # l'écriture personnelle en cours d'apprentissage (page Ton écriture)
     verrou = threading.Lock()  # le réseau garde le suivi du dernier tracé : une demande à la fois
 
     def _repondre(self, code, corps, genre="application/json"):
@@ -149,6 +151,16 @@ class Serveur(BaseHTTPRequestHandler):
             return self._repondre(200, (anglais if en else Path(__file__).with_name("carnet.json")).read_bytes())
         if chemin == "/mon-ecriture/etat":
             return self._repondre(200, self.apprentissage)
+        if chemin == "/mon-ecriture/comparaison":
+            nom = parse_qs(morceaux.query).get("nom", [""])[0]
+            if not NOM_ECRITURE.fullmatch(nom):
+                return self._repondre(400, {"erreur": "nom invalide"})
+            if self.comparaison.get("nom") == nom and self.comparaison["etat"] in ("en cours", "erreur"):
+                return self._repondre(200, self.comparaison)
+            fichier = DOSSIER_STYLES / f"{nom}.mesures.json"
+            if not fichier.exists():
+                return self._repondre(200, {"etat": "aucun"})
+            return self._repondre(200, b'{"etat": "fini", "resultat": ' + fichier.read_bytes() + b"}")
         if chemin == "/direct":
             return self._repondre(200, FICHIER_DIRECT.read_bytes() if FICHIER_DIRECT.exists() else b'{"etat":"aucun"}')
         if chemin.startswith("/liaisons/poids/"):  # les poids du réseau des liaisons, tour par tour (page Liaisons)
@@ -170,7 +182,7 @@ class Serveur(BaseHTTPRequestHandler):
             accentuees = "".join(c for c in ACCENTUEES if set(decomposer(c)) <= set(self.lettres))
             return self._repondre(200, {"groupe": self.groupe, "lettres": simples + accentuees, "liaisons": self.liaisons,
                                         "mots": MOTS_LIES[self.liaisons] if self.liaisons else (MOTS[6] if self.groupe == MAJUSCULES else []) + MOTS.get(self.groupe, []),
-                                        "notes": self.notes | {"humains": notes_humaines()}, "page": page_entiere(), "ecritures": ecritures(), "parametres": self.parametres})
+                                        "notes": self.notes | {"humains": notes_humaines()}, "page": page_entiere(), "ecritures": ecritures(), "mesures_geste": MESURES_GESTE, "parametres": self.parametres})
         self._repondre(404, {"erreur": "introuvable"})
 
     def do_POST(self):
@@ -180,6 +192,10 @@ class Serveur(BaseHTTPRequestHandler):
             return self._mon_ecriture()
         if self.path == "/mon-ecriture/sauver":
             return self._sauver_ecriture()
+        if self.path == "/mon-ecriture/mesurer":
+            return self._mesurer_phrase()
+        if self.path == "/mon-ecriture/comparer":
+            return self._comparer()
         if self.path != "/ecrire":
             return self._repondre(404, {"erreur": "introuvable"})
         try:
@@ -194,6 +210,43 @@ class Serveur(BaseHTTPRequestHandler):
             style = style_de(self.stylo, reglages.pop("ecriture"))
             page = ecrire(self.stylo, lettres=self.lettres, lieur=lieur, style=style, **reglages)
         self._repondre(200, page)
+
+    def _lire_json(self, limite):
+        taille = int(self.headers.get("Content-Length", 0))
+        if not 0 <= taille <= limite:
+            raise ValueError
+        return json.loads(self.rfile.read(taille))
+
+    def _mesurer_phrase(self):
+        """Les mesures du geste d'une phrase en cours d'écriture (page Ton écriture, après chaque trait)."""
+        try:
+            d = self._lire_json(5_000_000)
+            r = mesurer_geste(_traits(d["traits"]), str(d["texte"])[:200], float(d["ligne"]), float(d["unite"]))
+        except (ValueError, TypeError, KeyError, AttributeError, OverflowError, ZeroDivisionError):
+            return self._repondre(400, {"erreur": "demande illisible"})
+        self._repondre(200, {k: (None if v is None or v != v else round(v, 4)) for k, v in r.items()})
+
+    def _comparer(self):
+        """Lance la comparaison toi contre le réseau (quelques minutes), à part ; résultat dans styles/<nom>.mesures.json."""
+        if self.comparaison.get("etat") == "en cours":
+            return self._repondre(409, {"erreur": "une mesure est déjà en cours"})
+        try:
+            nom = str(self._lire_json(1000)["nom"])
+            if not NOM_ECRITURE.fullmatch(nom) or not (DOSSIER_STYLES / f"{nom}.donnees.json").exists():
+                raise ValueError
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return self._repondre(400, {"erreur": "aucune phrase enregistrée pour ce nom"})
+        etat = Serveur.comparaison = {"etat": "en cours", "nom": nom, "etape": "préparation"}
+
+        def travail():
+            try:
+                res = comparer_geste(nom, suivi=lambda t: etat.update(etape=t))
+                (DOSSIER_STYLES / f"{nom}.mesures.json").write_text(json.dumps(res, ensure_ascii=False), "utf-8")
+                etat.update(etat="fini", etape="")
+            except Exception as e:  # noqa: BLE001 — la page doit savoir que ça a raté
+                etat.update(etat="erreur", etape=str(e))
+        threading.Thread(target=travail, daemon=True).start()
+        self._repondre(200, etat)
 
     def _sauver_ecriture(self):
         """Garde tout ce qui a été écrit sur la page (lettres, phrases, temps, pression) sur le disque, sans rien apprendre."""

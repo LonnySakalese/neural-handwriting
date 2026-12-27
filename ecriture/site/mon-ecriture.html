@@ -66,6 +66,7 @@
       <button type="button" class="bouton" id="phrase-avant">← Précédente</button>
       <button type="button" class="bouton" id="effacer-phrase">Effacer</button>
       <button type="button" class="bouton plein" id="phrase-suivante">Suivante →</button>
+      <button type="button" class="bouton" id="nouvelle-seance">Nouvelle séance</button>
       <span style="flex:1"></span>
       <button type="button" class="bouton" id="lancer-reseau">Le réseau écrit la même phrase</button>
       <button type="button" class="bouton" id="autre-essai" disabled>Autre essai</button>
@@ -73,8 +74,18 @@
     <div class="barre-avance" style="max-width:none"><i id="avance-phrases"></i></div>
     <div class="rangee"><span>Ta main</span><canvas id="main-phrase" aria-label="Ta phrase"></canvas></div>
     <p class="aide" id="etat-phrase" style="margin:8px 0 0"></p>
+    <div class="rangee"><span>Mesures, pendant que tu écris</span>
+      <table class="donnees serre" id="direct"><thead><tr><th>Mesure</th><th class="num">Cet essai</th><th class="num">L'autre essai</th><th class="num">Écart</th></tr></thead><tbody></tbody></table>
+    </div>
     <div class="rangee"><span id="titre-tienne">Le réseau, avec ton écriture</span><canvas id="reseau-tien"></canvas></div>
     <div class="rangee"><span>Le réseau, avec l'écriture de base</span><canvas id="reseau-base"></canvas></div>
+  </section>
+
+  <section class="carte panneau comparer">
+    <h2 style="margin:0 0 6px">Toi contre le réseau</h2>
+    <p class="aide" style="margin:0 0 10px">Ta variation naturelle : de combien tes deux essais d'une même phrase diffèrent (médiane sur les 10 phrases). Le réseau écrit les mêmes phrases 5 fois ; il est dans ta marge si son écart avec toi ne dépasse pas ta propre variation. Le réseau n'a pas d'horloge : le temps se compare seulement entre tes essais.</p>
+    <div class="ligne-outils"><button type="button" class="bouton plein" id="lancer-comparaison">Mesurer le réseau</button><span class="aide" id="etat-comparaison"></span></div>
+    <table class="donnees serre" id="comparaison" style="margin-top:12px"><thead><tr><th>Mesure</th><th class="num">Toi</th><th class="num">Ta variation</th><th class="num">Réseau, ton écriture</th><th class="num">Écart</th><th class="num">Réseau, écriture de base</th><th class="num">Écart</th></tr></thead><tbody></tbody></table>
   </section>
 </main>
 <script src="/langue.js"></script>
@@ -134,20 +145,17 @@ function afficher() {
   dessiner();
 }
 
-/* Le stylo : chaque trait est une suite de points [x, y, temps, pression], en pixels de la case.
-   Le temps compte en millisecondes depuis le premier point de l'essai : ta vitesse, que la tablette donne aujourd'hui. */
-const releve = (canvas, ev, t0) => {
+/* Le stylo : chaque trait est une suite de points [x, y, heure, pression], en pixels de la case.
+   L'heure est réelle, en millisecondes : la vitesse, la durée des traits et des relevés s'en déduisent. */
+const releve = (canvas, ev) => {
   const r = canvas.getBoundingClientRect();
-  return [Math.round((ev.clientX - r.left) * 10) / 10, Math.round((ev.clientY - r.top) * 10) / 10, Math.round(ev.timeStamp - t0), Math.round((ev.pressure ?? .5) * 1000) / 1000];
+  return [Math.round((ev.clientX - r.left) * 10) / 10, Math.round((ev.clientY - r.top) * 10) / 10, Math.round(performance.timeOrigin + ev.timeStamp), Math.round((ev.pressure ?? .5) * 1000) / 1000];
 };
-const finDe = traits => { const t = traits.at(-1)?.at(-1); return t && t.length > 2 ? t[2] : 0; };
-let t0Lettre = 0;
-const point = ev => releve($('case'), ev, t0Lettre);
+const point = ev => releve($('case'), ev);
 $('case').addEventListener('pointerdown', ev => {
   const a = actuel(); if (!a) return;
   ev.preventDefault(); try { $('case').setPointerCapture(ev.pointerId); } catch { }
   const l = etat.lettres[a[0]] || (etat.lettres[a[0]] = []);
-  t0Lettre = ev.timeStamp - (essai().length ? finDe(essai()) + 300 : 0);
   (l[a[1]] || (l[a[1]] = [])).push(trait = [point(ev)]); dessiner();
   if (etat.minuteur && !depart) { depart = performance.now(); compter(); }
 });
@@ -199,15 +207,17 @@ const PHRASES = ['bonjour tout le monde', 'le chat dort au soleil', 'portez ce v
   "il fait beau aujourd'hui", 'rendez-vous à 14h30 devant la gare', 'le vif renard brun saute par-dessus le chien',
   'quel temps fait-il demain ?', 'neural handwriting', 'Hello world! My name is Lonny', 'zéro un deux trois 0123456789'];
 etat.phrases = etat.phrases || { i: 0, ecrits: {} };
+etat.phrases.seance = etat.phrases.seance || 1;
 if (etat.phrase) {                                   // l'ancienne phrase unique devient le premier essai de la première phrase
   if (etat.phrase.traits.length && !etat.phrases.ecrits['0-0']) etat.phrases.ecrits['0-0'] = { texte: etat.phrase.texte, traits: etat.phrase.traits };
   delete etat.phrase;
 }
 const ordrePhrases = [0, 1].flatMap(fois => PHRASES.map((_, k) => [k, fois]));
-const clePhrase = () => ordrePhrases[etat.phrases.i].join('-');
+const cleDe = (k, fois, seance = etat.phrases.seance) => (seance > 1 ? `s${seance}-` : '') + k + '-' + fois;   // séance 1 : « 3-1 », comme au début
+const clePhrase = () => cleDe(...ordrePhrases[etat.phrases.i]);
 const textePhrase = () => PHRASES[ordrePhrases[etat.phrases.i][0]];
 const ecritPhrase = () => etat.phrases.ecrits[clePhrase()] || (etat.phrases.ecrits[clePhrase()] = { texte: textePhrase(), traits: [] });
-let traitPhrase = null, graine = hasard(), connues = [], t0Phrase = 0;
+let traitPhrase = null, graine = hasard(), connues = [];
 
 /* Sauvegarde sur le disque (ecriture/modeles/styles/<nom>.donnees.json), un peu après chaque trait. */
 let minuterieDisque = 0;
@@ -242,13 +252,15 @@ function traitsEnPixels(ctx, traits) {
 }
 function dessinerMain() { traitsEnPixels(toile('main-phrase').ctx, ecritPhrase().traits); }
 function afficherPhrase() {
-  const [k, fois] = ordrePhrases[etat.phrases.i], faites = Object.values(etat.phrases.ecrits).filter(e => e.traits.length).length;
-  $('num-phrase').innerHTML = `<span>${k + 1} / ${PHRASES.length}</span> · <span>${fois ? '2e fois' : '1re fois'}</span>`;
+  const [k, fois] = ordrePhrases[etat.phrases.i];
+  const faites = ordrePhrases.filter(([a, b]) => etat.phrases.ecrits[cleDe(a, b)]?.traits.length).length;
+  $('num-phrase').innerHTML = `<span>Séance ${etat.phrases.seance}</span> · <span>${k + 1} / ${PHRASES.length}</span> · <span>${fois ? '2e fois' : '1re fois'}</span>`;
   $('texte-phrase').textContent = textePhrase();
   $('avance-phrases').style.width = faites / ordrePhrases.length * 100 + '%';
   $('phrase-avant').disabled = etat.phrases.i === 0; $('phrase-suivante').disabled = etat.phrases.i === ordrePhrases.length - 1;
   $('etat-phrase').textContent = `${faites} / ${ordrePhrases.length}`;
   dessinerMain(); toile('reseau-tien'); toile('reseau-base'); $('autre-essai').disabled = true;
+  mesurerEnDirect();
 }
 /* Le réseau écrit en hauteurs de x, ligne d'écriture à y = 0 : on le pose à la même échelle que ta main. */
 const largeur = page => { const x = page.traits.flat().map(p => p[0]); return Math.max(...x) - Math.min(...x); };
@@ -277,15 +289,60 @@ async function reseauEcrit() {
   $('etat-phrase').textContent = 'Réseau seul, sans contrôleur, soin 0,9. ' + (ignores.length ? 'Pas encore appris : ' + ignores.join(' ') : '');
   $('autre-essai').disabled = false;
 }
+$('nouvelle-seance').onclick = () => {
+  if (!confirm(LANGUE === 'en' ? 'Start a new session? The current one stays saved.' : 'Commencer une nouvelle séance ? La séance en cours reste enregistrée.')) return;
+  etat.phrases.seance++; etat.phrases.i = 0; sauver(); afficherPhrase();
+};
+
+/* Les mesures : calculées par le serveur (ecriture/geste.py), la même règle pour toi et pour le réseau. */
+let MESURES = {}, minuterieMesure = 0;
+const fmt = (v, m) => v == null ? '—' : (Math.abs(v) >= 100 ? Math.round(v) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)).toString().replace('.', LANGUE === 'en' ? '.' : ',') + (MESURES[m]?.[0] ? ' ' + MESURES[m][0] : '');
+const libelle = m => `<span>${echapper(MESURES[m]?.[1] || m)}</span>`;
+async function mesures(traits, texte) {
+  if (!traits.length) return null;
+  const r = await fetch('/mon-ecriture/mesurer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte, traits, ligne: PH.ligne, unite: UNITE }) });
+  return r.ok ? r.json() : null;
+}
+function mesurerEnDirect() {
+  clearTimeout(minuterieMesure);
+  minuterieMesure = setTimeout(async () => {
+    const [k, fois] = ordrePhrases[etat.phrases.i], autre = etat.phrases.ecrits[cleDe(k, 1 - fois)];
+    const [a, b] = await Promise.all([mesures(ecritPhrase().traits, textePhrase()), mesures(autre?.traits || [], textePhrase())]);
+    $('direct').tBodies[0].innerHTML = a ? Object.keys(MESURES).map(m => `<tr><td>${libelle(m)}</td><td class="num">${fmt(a[m], m)}</td><td class="num">${b ? fmt(b[m], m) : '—'}</td><td class="num">${b && a[m] != null && b[m] != null ? fmt(Math.abs(a[m] - b[m]), m) : '—'}</td></tr>`).join('')
+      : `<tr><td colspan="4" class="aide">Écris la phrase : les mesures apparaissent après chaque trait.</td></tr>`;
+  }, 250);
+}
+function montrerComparaison(c) {
+  if (!c?.table) return;
+  $('comparaison').tBodies[0].innerHTML = Object.entries(c.table).map(([m, l]) => {
+    const marque = e => e == null || l.variation == null ? '' : e <= l.variation ? ' style="color:#1d7a3a;font-weight:600"' : ' style="color:#b3261e"';
+    return `<tr><td>${libelle(m)}</td><td class="num">${fmt(l.toi, m)}</td><td class="num">${fmt(l.variation, m)}</td><td class="num">${fmt(l.tienne, m)}</td><td class="num"${marque(l.ecart_tienne)}>${fmt(l.ecart_tienne, m)}</td><td class="num">${fmt(l.base, m)}</td><td class="num"${marque(l.ecart_base)}>${fmt(l.ecart_base, m)}</td></tr>`;
+  }).join('');
+  $('etat-comparaison').innerHTML = `<span>Séance</span> ${c.seance} · <span>vert = dans ta marge, rouge = en dehors</span>`;
+}
+$('lancer-comparaison').onclick = async () => {
+  const r = await fetch('/mon-ecriture/comparer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nom: etat.nom || 'moi' }) });
+  if (!r.ok) { $('etat-comparaison').textContent = 'Refusé : ' + ((await r.json().catch(() => ({}))).erreur || r.status); return; }
+  $('lancer-comparaison').disabled = true;
+  const suivre = async () => {
+    const e = await fetch('/mon-ecriture/comparaison?nom=' + encodeURIComponent(etat.nom || 'moi')).then(x => x.json());
+    if (e.etat === 'en cours') { $('etat-comparaison').textContent = 'Le réseau écrit… ' + (e.etape || ''); return setTimeout(suivre, 2000); }
+    $('lancer-comparaison').disabled = false;
+    if (e.etat === 'erreur') { $('etat-comparaison').textContent = 'Erreur : ' + e.etape; return; }
+    montrerComparaison(e.resultat);
+  };
+  suivre();
+};
+
 $('effacer-phrase').onclick = () => { ecritPhrase().traits = []; sauver(); afficherPhrase(); auDisque(); };
 $('phrase-avant').onclick = () => { etat.phrases.i = Math.max(0, etat.phrases.i - 1); sauver(); afficherPhrase(); };
 $('phrase-suivante').onclick = () => { etat.phrases.i = Math.min(ordrePhrases.length - 1, etat.phrases.i + 1); sauver(); afficherPhrase(); };
 $('lancer-reseau').onclick = reseauEcrit;
 $('autre-essai').onclick = () => { graine = hasard(); reseauEcrit(); };
-const pointPhrase = ev => releve($('main-phrase'), ev, t0Phrase);
+const pointPhrase = ev => releve($('main-phrase'), ev);
 $('main-phrase').addEventListener('pointerdown', ev => {
   ev.preventDefault(); try { $('main-phrase').setPointerCapture(ev.pointerId); } catch { }
-  const e = ecritPhrase(); t0Phrase = ev.timeStamp - (e.traits.length ? finDe(e.traits) + 300 : 0);
+  const e = ecritPhrase();
   e.traits.push(traitPhrase = [pointPhrase(ev)]); dessinerMain();
 });
 $('main-phrase').addEventListener('pointermove', ev => {
@@ -301,6 +358,9 @@ addEventListener('resize', dessinerMain);
 
 infos().then(d => {
   connues = d.ecritures || [];
+  MESURES = d.mesures_geste || {};
+  mesurerEnDirect();
+  fetch('/mon-ecriture/comparaison?nom=' + encodeURIComponent(etat.nom || 'moi')).then(r => r.json()).then(e => montrerComparaison(e.resultat)).catch(() => { });
   alphabet = [...d.lettres].filter(c => SORTES.some(([, m]) => m.test(c))).join('');
   $('familles').innerHTML = SORTES.map(([nom, motif], k) => {
     const n = [...alphabet].filter(c => motif.test(c)).length;
