@@ -575,3 +575,18 @@ def test_reseau_de_phrases_suit_le_texte():
     assert modele.perte(lot)[0].item() < avant
     traits = ecrire(modele, "ab c", modele.style.weight[0], graine=1, par_lettre=10)
     assert 0 < sum(map(len, traits)) <= 30
+
+
+def test_style_d_une_personne_nouvelle_reseau_fige():
+    """Seule l'empreinte bouge ; elle rend les phrases de la personne plus probables ; les traits se reconstruisent."""
+    import torch
+    from ecriture.phrases import Phrases, apprendre_style, empreinte_moyenne, sequence, traits_de, vraisemblance
+    traits = [np.c_[np.linspace(0, 1, 6), np.zeros(6)], np.c_[np.linspace(1.3, 2, 5), np.full(5, 0.5)]]
+    p, k = sequence(traits, [np.array([0, 0, 0, 1, 1, 1]), np.array([3, 3, 3, 3, 3])], "ab c")
+    assert np.allclose(traits_de(p)[1], traits[1]) and len(traits_de(p)) == 2
+    torch.manual_seed(0)
+    modele = Phrases(list("abc"), [10, 12])
+    avant = {n: w.clone() for n, w in modele.state_dict().items()}
+    e = apprendre_style(modele, [("ab c", p, k)], pas=30, vitesse=0.1)
+    assert all(torch.equal(w, avant[n]) for n, w in modele.state_dict().items())   # réseau figé
+    assert vraisemblance(modele, [("ab c", p, k)], e) < vraisemblance(modele, [("ab c", p, k)], empreinte_moyenne(modele))

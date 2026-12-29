@@ -105,10 +105,12 @@ class Phrases(nn.Module):
         return (torch.log_softmax(pi * (1 + soin), -1), mx, my, lsx - soin, lsy - soin, torch.tanh(rho) * 0.999,
                 lever[..., 0], avance[..., 0])
 
-    def perte(self, lot):
-        """Perte moyenne par point : vraisemblance du mouvement + lever + « lettre suivante » (masque sur le remplissage)."""
+    def perte(self, lot, empreinte=None):
+        """Perte moyenne par point : vraisemblance du mouvement + lever + « lettre suivante » (masque sur le remplissage).
+        `empreinte` : une empreinte donnée (personne nouvelle) au lieu de celles apprises."""
         x, cible, cour, suiv, depuis, avance, style, masque = lot
-        s, _ = self.entrees(x, cour, suiv, depuis, self.style(style))
+        style = self.style(style) if empreinte is None else empreinte.view(1, -1).expand(len(x), -1)
+        s, _ = self.entrees(x, cour, suiv, depuis, style)
         lpi, mx, my, lsx, lsy, rho, lev, av = self.melange(s)
         dx, dy = (cible[..., :1] - mx) / lsx.exp(), (cible[..., 1:2] - my) / lsy.exp()
         z = dx ** 2 + dy ** 2 - 2 * rho * dx * dy
@@ -180,6 +182,41 @@ def ecrire(modele, texte, style, soin=1.0, graine=0, par_lettre=80):
     if trait:
         traits.append(np.array(trait))
     return [t for t in traits if len(t)]
+
+
+def empreinte_moyenne(modele):
+    """L'empreinte d'une personne « moyenne » : point de départ pour une personne nouvelle."""
+    return modele.style.weight.detach().mean(0)
+
+
+def apprendre_style(modele, phrases, pas=150, vitesse=0.02):
+    """L'empreinte d'une personne nouvelle, d'après quelques phrases [(texte, points, caractères)] : réseau figé,
+    seuls les D_STYLE nombres de l'empreinte bougent. Part de la personne moyenne."""
+    lot = mettre_en_lot(modele, [(t, 0, p, k) for t, p, k in phrases], {0: 0})
+    for w in modele.parameters():
+        w.requires_grad_(False)
+    e = empreinte_moyenne(modele).clone().requires_grad_(True)
+    opt = torch.optim.Adam([e], vitesse)
+    for _ in range(pas):
+        opt.zero_grad()
+        modele.perte(lot, e)[0].backward()
+        opt.step()
+    for w in modele.parameters():
+        w.requires_grad_(True)
+    return e.detach()
+
+
+@torch.no_grad()
+def vraisemblance(modele, phrases, empreinte):
+    """Perte du geste (plus bas = plus ressemblant) de ces phrases [(texte, points, caractères)] avec cette empreinte."""
+    return modele.perte(mettre_en_lot(modele, [(t, 0, p, k) for t, p, k in phrases], {0: 0}), empreinte)[1].item()
+
+
+def traits_de(points):
+    """Points [dx, dy, lever] -> liste de traits (x vers la droite, y vers le haut)."""
+    xy = np.cumsum(points[:, :2], 0)
+    fins = np.flatnonzero(points[:, 2] > 0.5) + 1
+    return [t for t in np.split(xy, fins) if len(t)]
 
 
 def charger_modele(chemin=MODELE):
