@@ -12,10 +12,16 @@ Entraînement avec PyTorch (sur le processeur, une nuit) ; la partie lettre par 
     python -m ecriture.phrases entrainer        # la nuit ; reprend là où il s'était arrêté ; Ctrl+C sauve
     python -m ecriture.phrases entrainer 4      # sur 4 cœurs seulement : plus lent, le PC reste utilisable
     python -m ecriture.phrases ecrire "Bonjour" # une phrase, avec l'empreinte d'une personne d'entraînement
+    python -m ecriture.phrases entrainer 4 clair  # le réseau à style « en clair » (modeles/phrases_clair.pt)
+
+Style « en clair » : au lieu d'une empreinte inventée par le réseau, il reçoit les 7 mesures de forme de geste.py
+(pente, espaces, levers de stylo…), prises sur 5 autres phrases de la même personne. Pour une personne nouvelle,
+on mesure 5 de ses phrases et c'est tout : aucun apprentissage, et l'on sait exactement ce qu'il reprend d'elle.
 """
 import json
 import sys
 import time
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -23,10 +29,13 @@ import torch
 import torch.nn as nn
 
 from ecriture.decoupe import phrase_brush
+from ecriture.geste import FORME
 
 DOSSIER = Path(__file__).parent
 CACHE = DOSSIER / "brush" / "phrases.npz"
 MODELE = DOSSIER / "modeles" / "phrases.pt"
+MODELE_CLAIR = DOSSIER / "modeles" / "phrases_clair.pt"
+LUES = 5                 # style en clair : phrases mesurées pour une personne
 
 D_H, COUCHES, D_CAR, D_STYLE, NB_G = 256, 3, 32, 32, 20
 EPOQUES = 50
@@ -77,14 +86,19 @@ def charger(parite):
 
 # --- réseau ----------------------------------------------------------------------------------------------
 class Phrases(nn.Module):
-    def __init__(self, alphabet, personnes):
+    def __init__(self, alphabet, personnes, clair=False):
         super().__init__()
-        self.alphabet, self.personnes = alphabet, personnes
+        self.alphabet, self.personnes, self.clair = alphabet, personnes, clair
         self.index = {c: i + 1 for i, c in enumerate(alphabet)}   # 0 : fin du texte ou caractère inconnu
         self.index[" "] = len(alphabet) + 1                          # l'espace : le mot se termine
         self.car = nn.Embedding(len(alphabet) + 2, D_CAR)
-        self.style = nn.Embedding(len(personnes), D_STYLE)
-        nn.init.normal_(self.style.weight, 0, 0.1)
+        if clair:   # le style vient des mesures (ramenées autour de 0 avec la moyenne et l'écart-type de l'entraînement)
+            self.style = None
+            self.vers_style = nn.Linear(len(FORME), D_STYLE)
+            self.register_buffer("norme", torch.stack([torch.zeros(len(FORME)), torch.ones(len(FORME))]))
+        else:
+            self.style = nn.Embedding(len(personnes), D_STYLE)
+            nn.init.normal_(self.style.weight, 0, 0.1)
         self.lstm = nn.LSTM(4 + 2 * D_CAR + D_STYLE, D_H, COUCHES, batch_first=True)
         self.sortie = nn.Linear(D_H, 6 * NB_G + 2)   # mélange de gaussiennes, lever du stylo, passer à la lettre suivante
 
@@ -109,7 +123,10 @@ class Phrases(nn.Module):
         """Perte moyenne par point : vraisemblance du mouvement + lever + « lettre suivante » (masque sur le remplissage).
         `empreinte` : une empreinte donnée (personne nouvelle) au lieu de celles apprises."""
         x, cible, cour, suiv, depuis, avance, style, masque = lot
-        style = self.style(style) if empreinte is None else empreinte.view(1, -1).expand(len(x), -1)
+        if empreinte is not None:
+            style = empreinte.view(1, -1).expand(len(x), -1)
+        else:
+            style = self.vers_style(style) if self.clair else self.style(style)
         s, _ = self.entrees(x, cour, suiv, depuis, style)
         lpi, mx, my, lsx, lsy, rho, lev, av = self.melange(s)
         dx, dy = (cible[..., :1] - mx) / lsx.exp(), (cible[..., 1:2] - my) / lsy.exp()
@@ -140,7 +157,10 @@ def mettre_en_lot(modele, phrases, qui_index):
         depuis[b, :L] = np.minimum(np.arange(L) - debut, 60) / 20
         avance[b, :L - 1] = k[1:] != k[:-1]
         avance[b, L - 1] = 1   # après le dernier point : le texte est fini
-    style = np.array([qui_index[q] for _, q, _, _ in phrases])
+    if callable(qui_index):   # style en clair : les mesures de la personne, d'après d'autres de ses phrases
+        style = np.array([qui_index(t, q) for t, q, _, _ in phrases], np.float32)
+    else:
+        style = np.array([qui_index[q] for _, q, _, _ in phrases])
     return tuple(torch.from_numpy(a) for a in (x, cible, cour, suiv, depuis, avance, style, masque))
 
 
@@ -186,7 +206,34 @@ def ecrire(modele, texte, style, soin=1.0, graine=0, par_lettre=80):
 
 def empreinte_moyenne(modele):
     """L'empreinte d'une personne « moyenne » : point de départ pour une personne nouvelle."""
+    if modele.clair:
+        with torch.no_grad():
+            return modele.vers_style(torch.zeros(len(FORME)))
     return modele.style.weight.detach().mean(0)
+
+
+def mesures_de(phrases):
+    """Les 7 mesures de forme de chaque phrase [(texte, _, points, _)] : tableau (phrases, 7), NaN si incalculable."""
+    from ecriture.geste import mesurer
+    lignes = []
+    for t, _, p, _ in phrases:
+        m = mesurer(traits_de(p), t)
+        lignes.append([np.nan if m[k] is None else m[k] for k in FORME])
+    return np.array(lignes, float).reshape(-1, len(FORME))
+
+
+def normer(norme, mesures):
+    """Médiane des mesures de quelques phrases, ramenée autour de 0 (0 = personne moyenne pour ce qui manque)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        v = (np.nanmedian(mesures, 0) - norme[0]) / norme[1]
+    return np.clip(np.nan_to_num(v), -4, 4).astype(np.float32)
+
+
+@torch.no_grad()
+def style_clair(modele, mesures):
+    """Empreinte d'une personne nouvelle d'après les mesures de quelques-unes de ses phrases (tableau de mesures_de)."""
+    return modele.vers_style(torch.from_numpy(normer(modele.norme.numpy(), mesures)))
 
 
 def apprendre_style(modele, phrases, pas=150, vitesse=0.02):
@@ -221,18 +268,27 @@ def traits_de(points):
 
 def charger_modele(chemin=MODELE):
     sauve = torch.load(chemin, weights_only=False)
-    modele = Phrases(sauve["alphabet"], sauve["personnes"])
+    modele = Phrases(sauve["alphabet"], sauve["personnes"], sauve.get("clair", False))
     modele.load_state_dict(sauve["poids"])
     return modele.eval(), sauve
 
 
 # --- entraîner -------------------------------------------------------------------------------------------
-def entrainer(epoques=EPOQUES, minutes=None, chemin=MODELE, sur=None, pas_eval=None):
+def entrainer(epoques=EPOQUES, minutes=None, chemin=None, sur=None, pas_eval=None, clair=False):
     torch.manual_seed(0)
+    chemin = chemin or (MODELE_CLAIR if clair else MODELE)
     preparer()
     toutes = charger(0)                                 # personnes de numéro pair seulement
+    if clair:   # les mesures de chaque phrase, une fois pour toutes (quelques minutes)
+        fichier = CACHE.parent / "mesures_pair.npy"
+        if not fichier.exists():
+            print("mesure des phrases d'entraînement…", flush=True)
+            np.save(fichier, mesures_de(toutes))
+        M = np.load(fichier)
     if sur:
-        toutes = [toutes[i] for i in np.random.default_rng(1).permutation(len(toutes))[:sur]]
+        choix = np.random.default_rng(1).permutation(len(toutes))[:sur]
+        toutes = [toutes[i] for i in choix]
+        M = M[choix] if clair else None
     r = np.random.default_rng(0)
     melange = r.permutation(len(toutes))
     garde = set(melange[:max(LOT, len(toutes) // 20)])   # 5 % mis de côté pour suivre l'apprentissage
@@ -245,14 +301,26 @@ def entrainer(epoques=EPOQUES, minutes=None, chemin=MODELE, sur=None, pas_eval=N
         epoque, suivi = sauve["epoque"], sauve["suivi"]
     else:
         alphabet = sorted({c for t, _, _, _ in toutes for c in t if not c.isspace()})
-        modele, epoque, suivi = Phrases(alphabet, personnes), 0, []
+        modele, epoque, suivi = Phrases(alphabet, personnes, clair), 0, []
+        if clair:
+            modele.norme.copy_(torch.tensor(np.stack([np.nanmean(M, 0), np.nanstd(M, 0) + 1e-6])))
+    if clair:   # chaque phrase reçoit les mesures de LUES autres phrases de la même personne, tirées à chaque fois
+        rr, de, norme = np.random.default_rng(5), {}, modele.norme.numpy()
+        for i, (_, q, _, _) in enumerate(toutes):
+            de.setdefault(q, []).append(i)
+
+        def qui_index(texte, q):
+            autres = [i for i in de[q] if toutes[i][0] != texte]
+            if not autres:   # aucune autre phrase de cette personne : la personne moyenne
+                return np.zeros(len(FORME), np.float32)
+            return normer(norme, M[rr.choice(autres, min(LUES, len(autres)), replace=False)])
     opt = torch.optim.Adam(modele.parameters(), 1e-3)
     if chemin.exists() and "opt" in sauve:
         opt.load_state_dict(sauve["opt"])
     lots_verif = [mettre_en_lot(modele, [verif[i] for i in l], qui_index) for l in lots(verif, np.random.default_rng(9))]
 
     def sauver():
-        torch.save({"alphabet": modele.alphabet, "personnes": modele.personnes, "poids": modele.state_dict(),
+        torch.save({"alphabet": modele.alphabet, "personnes": modele.personnes, "clair": clair, "poids": modele.state_dict(),
                     "opt": opt.state_dict(), "epoque": epoque, "suivi": suivi}, str(chemin) + ".tmp")
         Path(str(chemin) + ".tmp").replace(chemin)
         Path(str(chemin).replace(".pt", "_suivi.json")).write_text(json.dumps(suivi), "utf-8")
@@ -305,9 +373,10 @@ if __name__ == "__main__":
         chemin.unlink(missing_ok=True)
         entrainer(epoques=1, minutes=5, chemin=chemin, sur=1500, pas_eval=10)
     elif commande == "entrainer":
-        if len(sys.argv) > 2:
-            torch.set_num_threads(int(sys.argv[2]))
-        entrainer()
+        coeurs = [a for a in sys.argv[2:] if a.isdigit()]
+        if coeurs:
+            torch.set_num_threads(int(coeurs[0]))
+        entrainer(clair="clair" in sys.argv[2:])
     elif commande == "ecrire":
         modele, _ = charger_modele()
         for t in ecrire(modele, sys.argv[2], modele.style.weight[0]):

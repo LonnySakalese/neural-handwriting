@@ -590,3 +590,25 @@ def test_style_d_une_personne_nouvelle_reseau_fige():
     e = apprendre_style(modele, [("ab c", p, k)], pas=30, vitesse=0.1)
     assert all(torch.equal(w, avant[n]) for n, w in modele.state_dict().items())   # réseau figé
     assert vraisemblance(modele, [("ab c", p, k)], e) < vraisemblance(modele, [("ab c", p, k)], empreinte_moyenne(modele))
+
+
+def test_style_en_clair_vient_des_mesures():
+    """Le style « en clair » : 7 mesures de forme -> empreinte, sans aucun apprentissage pour une personne nouvelle."""
+    import torch
+    from ecriture.geste import FORME
+    from ecriture.phrases import Phrases, mettre_en_lot, normer, sequence, style_clair
+    traits = [np.c_[np.linspace(0, 1, 6), np.zeros(6)], np.c_[np.linspace(1.3, 2, 5), np.full(5, 0.5)]]
+    p, k = sequence(traits, [np.array([0, 0, 0, 1, 1, 1]), np.array([3, 3, 3, 3, 3])], "ab c")
+    torch.manual_seed(0)
+    modele = Phrases(list("abc"), [10], clair=True)
+    assert modele.style is None and modele.norme.shape == (2, len(FORME))
+    mesures = np.array([[1.0] * len(FORME), [np.nan] + [3.0] * (len(FORME) - 1)])
+    assert np.allclose(normer(np.stack([np.zeros(len(FORME)), np.ones(len(FORME))]), mesures), [1.0] + [2.0] * (len(FORME) - 1))
+    lot = mettre_en_lot(modele, [("ab c", 10, p, k)], lambda texte, q: np.ones(len(FORME), np.float32))
+    assert lot[6].dtype == torch.float32 and lot[6].shape == (1, len(FORME))
+    opt = torch.optim.Adam(modele.parameters(), 3e-3)
+    avant = modele.perte(lot)[0].item()
+    for _ in range(30):
+        opt.zero_grad(); modele.perte(lot)[0].backward(); opt.step()
+    assert modele.perte(lot)[0].item() < avant
+    assert style_clair(modele, mesures).shape == (32,)
